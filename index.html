@@ -3850,7 +3850,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           `).join('')}
         </tr>`;
         const bodyRow = `<tr class="bg-white font-bold">
-          <td class="py-2.5 px-3 text-left text-slate-900 whitespace-nowrap">Nasmoco Purwokerto<div class="text-[9px] font-normal text-slate-500">Target ${targetPct}% (${tcareType === 'ALL' ? 'T-CARE' : tcareType})</div></td>
+          <td class="py-2.5 px-3 text-left text-slate-900 whitespace-nowrap">Nasmoco Purwokerto<div class="text-[9px] font-normal text-slate-500">Target ${targetPct}% (${escHtml(isLiteOnly ? 'T-CARE LITE' : (Array.isArray(selectedTcarePrograms) && selectedTcarePrograms.length === 1 ? selectedTcarePrograms[0] : 'T-CARE'))})</div></td>
           ${TCARE_PM_RATES.map(r => {
             const cumBelow = r.cum < targetPct;
             const annBelow = r.ann < targetPct;
@@ -4101,22 +4101,50 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (tabName === 'funnel') renderFunnel();
         if (tabName === 'execution') renderExecution();
         if (tabName === 'dms') renderDms();
-        if (tabName === 'tms') renderTms();
+        if (tabName === 'tms') { renderTms(); if (!tmsGeoLoadedOnce) { tmsGeoLoadedOnce = true; fetchLiveTmsGeofence(); } }
         if (tabName === 'kabeng') renderKabengCommand();
       }
 
+      function updateSidebarBadgesLite() {
+        try {
+          const items = getPeriodAttacklist(false);
+          let pend = 0, tmsDue = 0, slaDue = 0;
+          items.forEach(item => {
+            const rk = STATUS_RANK[item.status] || 0;
+            if (rk === 0) pend++;
+            if (rk < 5) {
+              const isPushed = Boolean(item.pushedToTms) || String(item.notes || '').includes('[PUSH TMS]');
+              const reas = String(item.reason || '').toLowerCase();
+              const isNoTime = /(waktu belum pasti|belum ada waktu|tidak ada waktu|belum sempat|sibuk)/.test(reas);
+              const hasRem = rk >= 1 || Boolean(item.waDate || item.callDate || item.connDate || item.contDate);
+              if (isPushed || (isNoTime && hasRem && getDaysSinceReminder(item) >= 7)) tmsDue++;
+              if (rk <= 1 && (item.prio === 'Prio. 1A' || item.attackType === 'CR7 / Saran Perbaikan')) slaDue++;
+            }
+          });
+          const bP = document.getElementById('badgePendingCount'); if (bP) bP.textContent = pend;
+          const bT = document.getElementById('badgeTmsCount'); if (bT) bT.textContent = tmsDue;
+          const bK = document.getElementById('badgeKabengAlert'); if (bK) bK.textContent = slaDue;
+        } catch (e) {}
+      }
+
       function renderAll() {
-        renderMraSelectors();
-        document.getElementById('globalPeriod').value = state.period;
-        renderMonitoring();
-        renderPlanning();
-        renderFunnel();
-        renderExecution();
-        renderDms();
-        renderTms();
-        renderStallBalancing();
-        renderKabengCommand();
-        lucide.createIcons();
+        try { renderMraSelectors(); } catch (e) {}
+        const gp = document.getElementById('globalPeriod');
+        if (gp) gp.value = state.period;
+        updateSidebarBadgesLite();
+        const tab = state.activeTab || 'monitoring';
+        try {
+          if (tab === 'monitoring') renderMonitoring();
+          else if (tab === 'planning') renderPlanning();
+          else if (tab === 'funnel') renderFunnel();
+          else if (tab === 'execution') renderExecution();
+          else if (tab === 'dms') { renderDms(); renderStallBalancing(); }
+          else if (tab === 'tms') renderTms();
+          else if (tab === 'kabeng') renderKabengCommand();
+        } catch (err) {
+          console.warn('Render tab warning:', tab, err);
+        }
+        try { if (typeof lucide !== 'undefined') lucide.createIcons(); } catch (e) {}
       }
 
       // Modals
@@ -5593,8 +5621,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       // ===================== MODAL GAP DEFISIT & DRILL-DOWN POTENSI VIN =====================
       function openTcareGapModal(focusStageCode) {
-        const tcareType = document.getElementById('tcareTypeFilter') ? document.getElementById('tcareTypeFilter').value : 'ALL';
-        const targetPct = tcareType === 'T-CARE LITE' ? 81 : 91;
+        const isLiteOnly = (Array.isArray(selectedTcarePrograms) && selectedTcarePrograms.length === 1 && selectedTcarePrograms[0] === 'T-CARE LITE')
+          || (document.getElementById('tcareTypeFilter') && document.getElementById('tcareTypeFilter').value === 'T-CARE LITE');
+        const targetPct = isLiteOnly ? 81 : 91;
         const stages = TCARE_PM_RATES.slice(0, 7);
         const kons = TCARE_PM_RATES[7] || { ann: 86.2, vsLm: '+0,2%' };
 
@@ -6554,6 +6583,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       };
 
       let tmsGeoCustomers = [];
+      let tmsGeoLoadedOnce = false;
       let tmsGeoByVin = new Map();
       let tmsMapInst = null;
       let tmsTaMarker = null;
@@ -6853,11 +6883,9 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         );
       });
 
-      renderAll();
+      try { switchTab(state.activeTab || 'monitoring'); } catch (e) { console.warn(e); }
       loadLiveJobSheetData();
-      fetchLiveTCarePmRate();
-      fetchLiveTmsGeofence();
-      switchTab(state.activeTab || 'monitoring');
+      setTimeout(() => { fetchLiveTCarePmRate(); }, 600);
     })();
   </script>
 </body>
