@@ -78,6 +78,14 @@
     .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
     .table-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 999px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    /* Universal Table Sort & Column Filter */
+    th.univ-sortable { cursor: pointer; user-select: none; position: relative; }
+    th.univ-sortable:hover { background-color: rgba(241, 245, 249, 0.95); }
+    .univ-sort-ind { display: inline-block; margin-left: 3px; font-size: 9px; opacity: 0.45; }
+    th.univ-sort-asc .univ-sort-ind, th.univ-sort-desc .univ-sort-ind { opacity: 1; color: #EB0A1E; }
+    tr.univ-filter-row th { padding: 4px 5px !important; background: #F8FAFC !important; border-bottom: 1px solid #CBD5E1; font-weight: 500; }
+    .univ-col-filter { width: 100%; min-width: 54px; padding: 2px 5px; font-size: 10px; line-height: 1.3; border: 1px solid #CBD5E1; border-radius: 5px; background: #FFFFFF; color: #0F172A; font-weight: 500; text-transform: none; }
+    .univ-col-filter:focus { outline: none; border-color: #EB0A1E; box-shadow: 0 0 0 1px rgba(235, 10, 30, 0.25); }
   </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -2741,12 +2749,55 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return state.planningByPeriod[state.period];
       }
 
+      const ATTACKLIST_DEDUP_PRIORITY = {
+        'T-CARE Same Outlet': 1,
+        'T-CARE Other': 2,
+        'CR7 / Saran Perbaikan': 3,
+        'Non PPM dan GBSB': 4,
+        'Lub / Ganti Oli': 5,
+        'Program': 6
+      };
+
+      function deduplicateStateAttacklist() {
+        const sorted = [...(state.attacklist || [])].sort((a, b) =>
+          (ATTACKLIST_DEDUP_PRIORITY[a.attackType] || 9) - (ATTACKLIST_DEDUP_PRIORITY[b.attackType] || 9)
+        );
+        const seen = new Map();
+        const cleaned = [];
+        let removed = 0;
+        for (const it of sorted) {
+          const vNorm = String(it.vin || '').trim().toUpperCase();
+          if (vNorm && vNorm !== '-') {
+            const key = `${it.period}|${vNorm}`;
+            if (seen.has(key)) {
+              removed++;
+              continue;
+            }
+            seen.set(key, it);
+          }
+          cleaned.push(it);
+        }
+        state.attacklist = cleaned;
+        return removed;
+      }
+
       function getPeriodAttacklist(applyGlobalMra) {
-        return state.attacklist.filter(item => {
-          if (item.period !== state.period) return false;
-          if (applyGlobalMra && state.mraFilter !== 'ALL' && item.mra !== state.mraFilter) return false;
-          return true;
-        });
+        const seenVin = new Set();
+        const out = [];
+        const sorted = [...(state.attacklist || [])].sort((a, b) =>
+          (ATTACKLIST_DEDUP_PRIORITY[a.attackType] || 9) - (ATTACKLIST_DEDUP_PRIORITY[b.attackType] || 9)
+        );
+        for (const item of sorted) {
+          if (item.period !== state.period) continue;
+          const vNorm = String(item.vin || '').trim().toUpperCase();
+          if (vNorm && vNorm !== '-') {
+            if (seenVin.has(vNorm)) continue;
+            seenVin.add(vNorm);
+          }
+          if (applyGlobalMra && state.mraFilter !== 'ALL' && item.mra !== state.mraFilter) continue;
+          out.push(item);
+        }
+        return out;
       }
 
       // Master Metrics Engine (100% Looker Studio Formulas + Strict Read-Only Attacklist Counts)
@@ -4159,6 +4210,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (tabName === 'dms') renderDms();
         if (tabName === 'tms') { renderTms(); if (!tmsGeoLoadedOnce) { tmsGeoLoadedOnce = true; fetchLiveTmsGeofence(); } }
         if (tabName === 'kabeng') renderKabengCommand();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 60);
       }
 
       function updateSidebarBadgesLite() {
@@ -4201,6 +4253,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           console.warn('Render tab warning:', tab, err);
         }
         try { if (typeof lucide !== 'undefined') lucide.createIcons(); } catch (e) {}
+        try { enhanceAllTablesWithSortAndFilter(); } catch (e) {}
       }
 
       // Modals
@@ -4513,6 +4566,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('execPriorityFilter').value = 'ALL';
         document.getElementById('execStatusFilter').value = 'ALL';
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
 
       
@@ -4522,16 +4576,19 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         state.execSearch = e.target.value;
         state.execPage = 1;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
       document.getElementById('execPriorityFilter').addEventListener('change', e => {
         state.execPriority = e.target.value;
         state.execPage = 1;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
       document.getElementById('execStatusFilter').addEventListener('change', e => {
         state.execStatus = e.target.value;
         state.execPage = 1;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
       document.getElementById('typeFilterPills').addEventListener('click', e => {
         const btn = e.target.closest('.type-pill');
@@ -4539,6 +4596,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         state.execType = btn.dataset.type;
         state.execPage = 1;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
       document.getElementById('btnFilterPriorityQuick').addEventListener('click', () => {
         state.execPriority = 'Priority 1';
@@ -4547,6 +4605,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('execPriorityFilter').value = 'Priority 1';
         document.getElementById('execStatusFilter').value = 'Belum Dihubungi';
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
       document.getElementById('btnPagePrev').addEventListener('click', () => {
         if (state.execPage > 1) { state.execPage--; renderExecution(); }
@@ -4554,6 +4613,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       document.getElementById('btnPageNext').addEventListener('click', () => {
         state.execPage++;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
 
       // Execution Job Sheet table events (1-click date stamp, inline No WO, inline Reason Not CAI)
@@ -5607,9 +5667,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             });
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
             if (!hasCurrent && json.latestPeriod) state.period = json.latestPeriod;
+            const dupLocal = deduplicateStateAttacklist();
             saveState();
             renderAll();
-            setSyncProgress(100, `Live Job Sheet (${json.totalRows.toLocaleString('id-ID')} unit)`, 'live');
+            setSyncProgress(100, `Live Job Sheet (${state.attacklist.filter(u => u.period === state.period).length.toLocaleString('id-ID')} VIN unik)`, 'live');
             showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit.`);
             return;
           }
@@ -5805,6 +5866,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
         state.execPage = 1;
         renderExecution();
+        setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
 
       // ===================== REMINDER TMS (ESKALASI TIERING H+7) =====================
@@ -6961,7 +7023,169 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         );
       });
 
+
+      // =========================================================================
+      // UNIVERSAL TABLE SORT & PER-COLUMN FILTER ENGINE (SEMUA TABEL & KOLOM)
+      // =========================================================================
+      function getCellComparableValue(td) {
+        if (!td) return '';
+        const inp = td.querySelector('input, select');
+        if (inp) return String(inp.value || '').trim();
+        return String(td.innerText || td.textContent || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function parseSmartSortValue(raw) {
+        const s = String(raw || '').trim();
+        if (!s || s === '-' || s === '–') return { type: 'empty', val: '' };
+        // DD/MM/YYYY
+        let m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (m) return { type: 'num', val: Number(m[3] + m[2] + m[1]) };
+        // YYYY-MM-DD
+        m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) return { type: 'num', val: Number(m[1] + m[2] + m[3]) };
+        // Rp / M / Jt / % / H+X / numbers
+        const cleaned = s.replace(/^Rp\s*/i, '').replace(/^H\+/i, '').replace(/\s*(unit|hari|hr|%|Jt|M)$/i, '').trim();
+        if (/^[+-]?\d{1,3}(\.\d{3})*(,\d+)?$/.test(cleaned) || /^[+-]?\d+(,\d+)?$/.test(cleaned)) {
+          let num = parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
+          if (/M/i.test(s)) num *= 1000;
+          if (!isNaN(num)) return { type: 'num', val: num };
+        }
+        return { type: 'str', val: s.toLowerCase() };
+      }
+
+      function applyUniversalTableFilters(table) {
+        const tbody = table.tBodies && table.tBodies[0];
+        if (!tbody) return;
+        const filterInputs = Array.from(table.querySelectorAll('tr.univ-filter-row .univ-col-filter'));
+        const activeFilters = filterInputs
+          .map(inp => ({ col: Number(inp.dataset.colIdx), val: inp.value.trim().toLowerCase() }))
+          .filter(f => f.val.length > 0);
+
+        Array.from(tbody.rows).forEach(tr => {
+          if (tr.cells.length <= 1) return; // empty state row
+          let show = true;
+          for (const f of activeFilters) {
+            const cell = tr.cells[f.col];
+            const txt = getCellComparableValue(cell).toLowerCase();
+            if (!txt.includes(f.val)) { show = false; break; }
+          }
+          tr.style.display = show ? '' : 'none';
+        });
+      }
+
+      function sortUniversalTable(table, colIdx, th) {
+        const tbody = table.tBodies && table.tBodies[0];
+        if (!tbody || tbody.rows.length <= 1) return;
+        const curDir = th.dataset.univDir || 'none';
+        const nextDir = curDir === 'asc' ? 'desc' : 'asc';
+
+        // Reset indicators on sibling headers
+        const headerRow = th.parentElement;
+        Array.from(headerRow.children).forEach(h => {
+          h.dataset.univDir = 'none';
+          h.classList.remove('univ-sort-asc', 'univ-sort-desc');
+          const ind = h.querySelector('.univ-sort-ind');
+          if (ind) ind.textContent = '⇅';
+        });
+
+        th.dataset.univDir = nextDir;
+        th.classList.add(nextDir === 'asc' ? 'univ-sort-asc' : 'univ-sort-desc');
+        const ind = th.querySelector('.univ-sort-ind');
+        if (ind) ind.textContent = nextDir === 'asc' ? '▲' : '▼';
+
+        const rows = Array.from(tbody.rows);
+        const dataRows = rows.filter(r => r.cells.length > 1);
+        const otherRows = rows.filter(r => r.cells.length <= 1);
+
+        dataRows.sort((a, b) => {
+          const va = parseSmartSortValue(getCellComparableValue(a.cells[colIdx]));
+          const vb = parseSmartSortValue(getCellComparableValue(b.cells[colIdx]));
+          if (va.type === 'empty' && vb.type === 'empty') return 0;
+          if (va.type === 'empty') return 1;
+          if (vb.type === 'empty') return -1;
+          let cmp = 0;
+          if (va.type === 'num' && vb.type === 'num') cmp = va.val - vb.val;
+          else cmp = String(va.val).localeCompare(String(vb.val), 'id');
+          return nextDir === 'asc' ? cmp : -cmp;
+        });
+
+        const frag = document.createDocumentFragment();
+        dataRows.forEach(r => frag.appendChild(r));
+        otherRows.forEach(r => frag.appendChild(r));
+        tbody.appendChild(frag);
+      }
+
+      function enhanceTableWithSortAndFilter(table) {
+        if (!table || table.id === 'tcarePmRateGrid') return; // skip 2-row merged summary matrix
+        const thead = table.tHead;
+        const tbody = table.tBodies && table.tBodies[0];
+        if (!thead || !tbody) return;
+        const headerRows = Array.from(thead.rows).filter(r => !r.classList.contains('univ-filter-row'));
+        if (!headerRows.length) return;
+        const mainHeaderRow = headerRows[headerRows.length - 1];
+        const ths = Array.from(mainHeaderRow.cells);
+        if (ths.length < 2) return;
+
+        // Avoid duplicating if already enhanced for same column count
+        const existingFilterRow = thead.querySelector('tr.univ-filter-row');
+        if (existingFilterRow && existingFilterRow.cells.length === ths.length) {
+          applyUniversalTableFilters(table);
+          return;
+        }
+        if (existingFilterRow) existingFilterRow.remove();
+
+        // 1. Wire Sort on every column header (skip "Aksi")
+        ths.forEach((th, colIdx) => {
+          const txt = (th.innerText || '').trim().toLowerCase();
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa') return;
+          if (!th.dataset.univSortBound) {
+            th.dataset.univSortBound = '1';
+            th.classList.add('univ-sortable');
+            if (!th.querySelector('.univ-sort-ind') && !th.innerHTML.includes('⇅') && !th.innerHTML.includes('&#8645;')) {
+              const span = document.createElement('span');
+              span.className = 'univ-sort-ind';
+              span.textContent = '⇅';
+              th.appendChild(span);
+            }
+            // If header doesn't already have a native data-sort handler, bind universal sorter
+            if (!th.hasAttribute('data-sort')) {
+              th.addEventListener('click', () => sortUniversalTable(table, colIdx, th));
+            }
+          }
+        });
+
+        // 2. Inject compact per-column filter row in <thead>
+        const filterTr = document.createElement('tr');
+        filterTr.className = 'univ-filter-row';
+        ths.forEach((th, colIdx) => {
+          const fth = document.createElement('th');
+          const txt = (th.innerText || '').replace(/[⇅▲▼]/g, '').trim().toLowerCase();
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || txt === '') {
+            fth.innerHTML = '';
+          } else {
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'univ-col-filter';
+            inp.dataset.colIdx = String(colIdx);
+            inp.placeholder = 'Filter...';
+            inp.setAttribute('aria-label', 'Filter kolom ' + txt);
+            inp.addEventListener('click', e => e.stopPropagation());
+            inp.addEventListener('input', () => applyUniversalTableFilters(table));
+            fth.appendChild(inp);
+          }
+          filterTr.appendChild(fth);
+        });
+        thead.appendChild(filterTr);
+      }
+
+      function enhanceAllTablesWithSortAndFilter() {
+        document.querySelectorAll('table').forEach(tbl => {
+          try { enhanceTableWithSortAndFilter(tbl); } catch (e) {}
+        });
+      }
+
       try { switchTab(state.activeTab || 'monitoring'); } catch (e) { console.warn(e); }
+      setTimeout(enhanceAllTablesWithSortAndFilter, 120);
       loadLiveJobSheetData();
       setTimeout(() => { fetchLiveTCarePmRate(); }, 600);
     })();
