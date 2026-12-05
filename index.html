@@ -5869,9 +5869,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             bdg.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
           }
         }
+        // Hapus data contoh/dummy (seed) begitu data Live CFAM sudah masuk agar tidak pernah tercampur!
+        state.attacklist = state.attacklist.filter(u => !/^u\d+$/.test(String(u.id || '')) && !String(u.id || '').startsWith('seed_'));
         deduplicateStateAttacklist();
         updateCfamM1M2Buttons(availM1, availM2);
         saveState();
+        const syncLbl = document.getElementById('liveSyncLabel');
+        if (syncLbl && (syncLbl.textContent.includes('Pratinjau') || syncLbl.textContent.includes('Menyambung') || syncLbl.textContent.includes('Memuat'))) {
+          const cntLive = getPeriodAttacklist(false).length;
+          setSyncProgress(100, `Live Matrix CFAM (${cntLive.toLocaleString('id-ID')} VIN unik)`, 'live');
+        }
       }
 
       function updateCfamM1M2Buttons(availM1, availM2) {
@@ -6084,7 +6091,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
         try {
           const ctrlLive = new AbortController();
-          const liveTid = setTimeout(() => ctrlLive.abort(), 15000);
+          const liveTid = setTimeout(() => ctrlLive.abort(), 45000);
           const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive`, { signal: ctrlLive.signal });
           clearTimeout(liveTid);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -6116,7 +6123,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           throw new Error('Format live belum aktif');
         } catch (err) {
           clearInterval(timer);
-          setSyncProgress(100, 'Mode Pratinjau (Data Contoh)', 'offline');
+          console.warn('Live Job Sheet sync warning:', err && err.message ? err.message : err);
+          if (cfamPurwokertoCache.length > 0) {
+            const cntLive = getPeriodAttacklist(false).length;
+            setSyncProgress(100, `Live CFAM (${cntLive.toLocaleString('id-ID')} VIN • Job Sheet offline)`, 'live');
+          } else {
+            setSyncProgress(100, 'Menyambung CFAM Live...', 'loading');
+            loadCfamCsvUltraFast().then(ok => {
+              if (!ok) setSyncProgress(100, 'Offline — Klik Sync / Cek Deployment GAS', 'offline');
+            });
+          }
         }
       }
 
