@@ -115,8 +115,8 @@
     <!-- Sidebar Footer: Passive Auto-Sync Status -->
     <div class="p-3 border-t border-slate-200 space-y-1 shrink-0">
       <div class="sidebar-nav-btn flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80" title="Terhubung otomatis ke Google Sheets Nasmoco Purwokerto">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-        <span class="sidebar-label text-[11px] font-semibold text-emerald-800 truncate">Auto-Sync Sheets Aktif</span>
+        <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+        <span id="liveSyncLabel" class="sidebar-label text-[11px] font-semibold text-slate-700 truncate">Menyambung Job Sheet...</span>
       </div>
       <div class="sidebar-label px-2 pt-0.5 text-[10px] text-slate-400 truncate">Presisi, Transparan &amp; Peduli</div>
     </div>
@@ -870,6 +870,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Evaluasi T-CARE CFAM &bull; Same Outlet</span>
+              <span id="tcareLiveSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Benchmark &bull; Klik Sync untuk Data Live</span>
               <span class="text-xs font-bold text-slate-900">PM Rate 1st&ndash;7th Service &amp; Filter Near Expired / Priority 1A&ndash;3</span>
             </div>
             <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan Cumulative &amp; Annual PM Rate Nasmoco Purwokerto (Target T-CARE: <strong>91%</strong> | Lite: 81%) serta filter attacklist dari <a href="https://nasmocoafs.github.io/evaluasitcare_cfam/" target="_blank" rel="noopener noreferrer" class="text-emerald-700 font-semibold underline hover:text-emerald-900">evaluasitcare_cfam</a>.</p>
@@ -1242,14 +1243,11 @@
               <option value="Call">Call</option>
               <option value="Connected">Connected</option>
               <option value="Contacted">Contacted</option>
-              <option value="Booking">Booking</option>
-              <option value="Show">Show</option>
-              <option value="CAI (No WO)">CAI (No WO)</option>
             </select>
           </div>
           <div>
             <label for="unitNoWo" class="block text-xs font-semibold text-slate-700 mb-1">No WO (Jika CAI)</label>
-            <input id="unitNoWo" type="text" placeholder="2373835" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-500" />
+            <input id="unitNoWo" type="text" readonly placeholder="Otomatis dari Unit Masuk DMS" class="w-full rounded-lg border border-slate-200 bg-slate-100 text-slate-500 px-3 py-2 text-xs sm:text-sm font-mono cursor-not-allowed" />
           </div>
           <div>
             <label for="unitReason" class="block text-xs font-semibold text-slate-700 mb-1">Reason Not CAI</label>
@@ -2609,17 +2607,35 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         'Pindah Domisili', 'Unit Dijual'
       ];
 
-      function getFunnelDateCell(item, stageRank, fieldKey) {
+      function toIsoDate(val) {
+        if (!val) return '';
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        return '';
+      }
+
+      function getEditableDateCell(item, stageRank, fieldKey, label) {
         const rk = STATUS_RANK[item.status] || 0;
-        const isDone = rk >= stageRank;
-        const val = isDone ? (item[fieldKey] || '05/12/2026') : '';
+        const rawVal = item[fieldKey] || (rk >= stageRank ? '2026-12-05' : '');
+        const isoVal = toIsoDate(rawVal);
         return `
-          <td class="py-2 px-2 text-center whitespace-nowrap">
-            <button type="button" data-stamp-id="${escHtml(item.id)}" data-stamp-rank="${stageRank}" data-stamp-field="${fieldKey}"
-              class="btn-stamp-date px-2 py-1 rounded text-[10px] font-mono font-semibold border transition ${isDone ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100' : 'bg-white text-slate-400 border-slate-200 hover:border-red-300 hover:text-red-600'}"
-              title="${isDone ? 'Klik untuk hapus tanda tahap ini' : 'Klik untuk stempel tanggal 05/12/2026'}">
-              ${isDone ? escHtml(val) : '&mdash;'}
-            </button>
+          <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+            <input type="date" data-date-id="${escHtml(item.id)}" data-date-field="${fieldKey}" data-date-rank="${stageRank}" value="${escHtml(isoVal)}" aria-label="${label} ${escHtml(item.customer)}"
+              class="inline-mra-date text-[10px] font-mono rounded border px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 ${isoVal ? 'bg-blue-50/70 border-blue-300 text-blue-900 font-semibold' : 'bg-white border-slate-200 text-slate-400'}" />
+          </td>
+        `;
+      }
+
+      function getLockedDmsCell(val, styleCls, tooltip) {
+        const hasVal = val && String(val).trim() !== '';
+        return `
+          <td class="py-1.5 px-2 text-center whitespace-nowrap" title="${escHtml(tooltip)}">
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-semibold border ${hasVal ? styleCls : 'bg-slate-50 text-slate-400 border-slate-200'}">
+              <i data-lucide="lock" class="w-2.5 h-2.5 opacity-60"></i>
+              <span>${hasVal ? escHtml(val) : '&mdash;'}</span>
+            </span>
           </td>
         `;
       }
@@ -2630,9 +2646,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
           <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
           <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI<br/><span class="text-[9px] font-normal">(No WO)</span></th>
+          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+          <th class="py-2.5 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
           <th class="py-2.5 px-2 font-semibold whitespace-nowrap">Reason Not CAI</th>
           <th class="py-2.5 px-2 font-semibold whitespace-nowrap">Note</th>
           <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
@@ -2662,9 +2678,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI<br/><span class="text-[9px] font-normal">(No WO)</span></th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
             <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap">Reason Not CAI</th>
             <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap">Note</th>
             <th rowspan="2" class="py-2 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
@@ -2757,17 +2773,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const bln = periodParts[0] || 'Desember';
         const thn = periodParts[1] || '2026';
 
+        const rkItem = STATUS_RANK[item.status] || 0;
+        const lockedBookVal = item.bookDate || (rkItem >= 5 ? '05/12/2026' : '');
+        const lockedShowVal = item.showDate || (rkItem >= 6 ? '05/12/2026' : '');
+        const lockedCaiVal = item.noWo || '';
         const funnelCells = `
-          ${getFunnelDateCell(item, 1, 'waDate')}
-          ${getFunnelDateCell(item, 2, 'callDate')}
-          ${getFunnelDateCell(item, 3, 'connDate')}
-          ${getFunnelDateCell(item, 4, 'contDate')}
-          ${getFunnelDateCell(item, 5, 'bookDate')}
-          ${getFunnelDateCell(item, 6, 'showDate')}
-          <td class="py-2 px-2 whitespace-nowrap">
-            <input type="text" data-wo-id="${escHtml(item.id)}" value="${escHtml(item.noWo || '')}" placeholder="No WO..." aria-label="No WO ${escHtml(item.customer)}"
-              class="inline-wo-input w-20 font-mono text-[10px] font-bold px-2 py-1 rounded border ${item.noWo ? 'bg-emerald-50 border-emerald-400 text-emerald-800' : 'bg-white border-slate-200 text-slate-700'} focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-          </td>
+          ${getEditableDateCell(item, 1, 'waDate', 'WA Blast')}
+          ${getEditableDateCell(item, 2, 'callDate', 'Call')}
+          ${getEditableDateCell(item, 3, 'connDate', 'Connected')}
+          ${getEditableDateCell(item, 4, 'contDate', 'Contacted')}
+          ${getLockedDmsCell(lockedBookVal, 'bg-amber-50 text-amber-800 border-amber-300', 'Terkunci: 100% Auto-Lookup dari Informasi Booking DMS')}
+          ${getLockedDmsCell(lockedShowVal, 'bg-orange-50 text-orange-800 border-orange-300', 'Terkunci: 100% Auto-Lookup dari Unit Masuk / Booking DMS')}
+          ${getLockedDmsCell(lockedCaiVal, 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold', 'Terkunci: 100% Auto-Lookup No WO dari Unit Masuk DMS')}
           <td class="py-2 px-2 whitespace-nowrap">
             <select data-reason-id="${escHtml(item.id)}" aria-label="Reason Not CAI ${escHtml(item.customer)}" class="inline-reason-select text-[10px] rounded border border-slate-200 px-1.5 py-1 bg-white text-slate-700 max-w-[140px] focus:outline-none focus:ring-1 focus:ring-red-500">
               ${REASON_OPTIONS.map(opt => `<option value="${escHtml(opt)}" ${item.reason === opt ? 'selected' : ''}>${opt ? escHtml(opt) : '-'}</option>`).join('')}
@@ -2873,7 +2890,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       // ===================== EVALUASI T-CARE CFAM (SAME OUTLET) HELPERS =====================
-      const TCARE_PM_RATES = [
+      let tcarePmSourceLabel = 'Menunggu Sync Live Matrix TCARE CFAM...';
+      let TCARE_PM_RATES = [
         { stage: '1st', km: '1.000 KM', cum: 96.5, ann: 96.5, vsLm: '+0,8%' },
         { stage: '2nd', km: '10.000 KM', cum: 95.8, ann: 95.8, vsLm: '+1,2%' },
         { stage: '3rd', km: '20.000 KM', cum: 97.0, ann: 97.0, vsLm: '+0,2%' },
@@ -3473,19 +3491,27 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       // Execution Job Sheet table events (1-click date stamp, inline No WO, inline Reason Not CAI)
       document.getElementById('tbodyAttacklist').addEventListener('change', e => {
-        const woInput = e.target.closest('.inline-wo-input');
-        if (woInput) {
-          const unit = state.attacklist.find(u => u.id === woInput.dataset.woId);
+        const dateInp = e.target.closest('.inline-mra-date');
+        if (dateInp) {
+          const unit = state.attacklist.find(u => u.id === dateInp.dataset.dateId);
           if (!unit) return;
-          unit.noWo = woInput.value.trim();
-          if (unit.noWo) {
-            unit.status = 'CAI (No WO)';
-            showToast(`CAI No WO ${unit.noWo} tersimpan untuk ${unit.customer}.`);
-          } else if (unit.status === 'CAI (No WO)') {
-            unit.status = 'Show';
+          const field = dateInp.dataset.dateField;
+          unit[field] = dateInp.value; // YYYY-MM-DD
+          // Only update funnel status within WA Blast..Contacted (never overwrite DMS Booking/Show/CAI)
+          const curRk = STATUS_RANK[unit.status] || 0;
+          if (curRk < 5) {
+            let newRk = 0;
+            if (unit.waDate) newRk = Math.max(newRk, 1);
+            if (unit.callDate) newRk = Math.max(newRk, 2);
+            if (unit.connDate) newRk = Math.max(newRk, 3);
+            if (unit.contDate) newRk = Math.max(newRk, 4);
+            unit.status = STATUS_ORDER[newRk];
           }
           saveState();
-          renderAll();
+          mirrorToJumpSheet('upsertUnit', unit);
+          renderMonitoring();
+          renderFunnel();
+          showToast(`Tanggal ${field.replace('Date','').toUpperCase()} (${unit.customer}) tersimpan.`);
           return;
         }
         const reasonSel = e.target.closest('.inline-reason-select');
@@ -4350,7 +4376,68 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       sidebarBackdropEl.addEventListener('click', closeMobileSidebar);
 
+      // ===================== AUTO-FETCH LIVE PM RATE PURWOKERTO DARI MATRIX TCARE CFAM =====================
+      async function fetchLiveTCarePmRate() {
+        const badge = document.getElementById('tcareLiveSourceBadge');
+        try {
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=tcarePmRate`);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'ok' && Array.isArray(json.rates) && json.rates.length === 8) {
+            TCARE_PM_RATES = json.rates;
+            if (badge) {
+              badge.textContent = `Live Matrix TCARE CFAM (${json.totalPurwokerto || 0} unit Purwokerto)`;
+              badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
+            }
+            renderExecution();
+            return true;
+          }
+        } catch (err) {
+          if (badge) {
+            badge.textContent = 'Mode Benchmark (Deploy Code.gs terbaru untuk Live PM Rate)';
+            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800';
+          }
+        }
+        return false;
+      }
+
+      document.getElementById('btnSyncTcareCfam').addEventListener('click', () => {
+        fetchLiveTCarePmRate();
+      });
+
+      // ===================== 100% LIVE READ DARI JOB SHEET PURWOKERTO =====================
+      async function loadLiveJobSheetData() {
+        const dot = document.getElementById('liveSyncDot');
+        const lbl = document.getElementById('liveSyncLabel');
+        try {
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive`);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
+            // Replace dummy rows with 100% real Job Sheet rows (preserving exact Bulan/Tahun from sheet!)
+            state.attacklist = json.attacklist;
+            // If active period has 0 rows in Job Sheet, auto-switch to latest period that has real data (e.g. 2026-11)
+            const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
+            if (!hasCurrent && json.latestPeriod) {
+              state.period = json.latestPeriod;
+            }
+            saveState();
+            renderAll();
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+            if (lbl) lbl.textContent = `Live Job Sheet (${json.totalRows.toLocaleString('id-ID')} unit)`;
+            showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit (Periode aktif: ${PERIOD_LABELS[state.period] || state.period}).`);
+            return;
+          }
+          throw new Error('Format live belum aktif');
+        } catch (err) {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+          if (lbl) lbl.textContent = 'Mode Pratinjau (Data Contoh)';
+        }
+      }
+
       renderAll();
+      loadLiveJobSheetData();
+      fetchLiveTCarePmRate();
       switchTab(state.activeTab || 'monitoring');
     })();
   </script>
