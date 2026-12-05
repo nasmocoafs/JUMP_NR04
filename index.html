@@ -5321,11 +5321,14 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const json = await resp.json();
           clearInterval(timer);
           if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
-            state.attacklist = json.attacklist;
-            const livePics = [...new Set(json.attacklist.map(u => u.mra).filter(Boolean))];
-            livePics.forEach(pic => {
-              const normPic = typeof normalizeMraName === 'function' ? normalizeMraName(pic, i) : pic;
-            if (!state.mraList.some(m => m.name === normPic)) {
+            state.attacklist = json.attacklist.map((u, idx) => ({
+              ...u,
+              mra: typeof normalizeMraName === 'function' ? normalizeMraName(u.mra, idx) : u.mra
+            }));
+            const livePics = [...new Set(state.attacklist.map(u => u.mra).filter(Boolean))];
+            livePics.forEach((pic, idx) => {
+              const normPic = typeof normalizeMraName === 'function' ? normalizeMraName(pic, idx) : pic;
+              if (!state.mraList.some(m => m.name === normPic)) {
                 state.mraList.push({ name: normPic, dailyBookingTarget: 20 });
               }
             });
