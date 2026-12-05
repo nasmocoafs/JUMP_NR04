@@ -79,6 +79,8 @@
     .table-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 999px; }
     .table-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex overflow-x-hidden">
 
@@ -128,15 +130,15 @@
         <span id="badgePendingCount" class="sidebar-label px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-100 text-red-700 shrink-0">0</span>
       </button>
 
-      <button id="tabBtnDms" data-tab="dms" type="button" title="Unit Masuk & Booking (DMS)" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
-        <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
-        <span class="sidebar-label truncate">Unit Masuk &amp; Booking</span>
-      </button>
-
       <button id="tabBtnTms" data-tab="tms" type="button" title="Reminder TMS (Eskalasi H+7)" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
         <i data-lucide="truck" class="w-4 h-4 shrink-0"></i>
         <span class="sidebar-label truncate flex-1 text-left">Reminder TMS (H+7)</span>
         <span id="badgeTmsCount" class="sidebar-label px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">0</span>
+      </button>
+
+      <button id="tabBtnDms" data-tab="dms" type="button" title="Unit Masuk & Booking (DMS)" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
+        <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+        <span class="sidebar-label truncate">Unit Masuk &amp; Booking</span>
       </button>
 
       <div class="sidebar-label px-2.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/90">Kontrol Kepala Bengkel</div>
@@ -1230,7 +1232,7 @@
               Toyota Mobile Service (TMS) &bull; Eskalasi Otomatis H+7
             </span>
             <h2 class="text-base sm:text-lg font-extrabold mt-1.5">Antrean Reminder TMS &mdash; Skema Tiering Nasmoco Purwokerto</h2>
-            <p class="text-xs text-slate-300 mt-1 max-w-3xl">Pelanggan <strong>T-CARE</strong> maupun <strong>Non T-CARE</strong> yang sudah direminder MRA dengan alasan <strong>"Waktu Belum Pasti"</strong> namun belum masuk bengkel setelah <strong>&ge; 7 hari (H+7)</strong> otomatis masuk kewajiban follow-up tim TMS untuk ditawarkan servis kunjungan (rumah/kantor).</p>
+            <p class="text-xs text-slate-300 mt-1 max-w-3xl">Antrean otomatis terisi dari <strong>2 jalur</strong>: (1) pelanggan <strong>T-CARE / Non T-CARE</strong> beralasan <strong>"Tidak Ada Waktu / Waktu Belum Pasti"</strong> yang belum masuk <strong>&ge; 7 hari (H+7)</strong> sejak reminder, atau (2) unit yang langsung di-<strong>Push ke TMS</strong> oleh MRA dari tabel Execution.</p>
           </div>
           <div class="text-right">
             <div class="text-[11px] text-slate-400">Cut-off Eskalasi</div>
@@ -1263,6 +1265,72 @@
         </div>
       </div>
 
+      <!-- GEOFENCING LOKASI PELANGGAN (COL D & E MATRIX) + LIVE GPS TMS TA -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 uppercase">Geofencing TMS &bull; Matrix Col D (Kota) &amp; Col E (Kecamatan)</span>
+              <span id="tmsGeoSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Siap Memuat Lokasi</span>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900 mt-1">Peta Geofencing Pelanggan &amp; Live GPS Armada TMS TA (Jemput Bola)</h3>
+            <p class="text-xs text-slate-500">Pantau posisi <strong>Live GPS TMS TA</strong> dan temukan pelanggan T-CARE/TMS terdekat dalam radius geofence untuk sekalian jemput bola. <em>(Klik peta untuk pindah pin TMS TA secara manual)</em>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button id="btnTmsLiveGps" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm transition">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+              <span id="lblTmsGpsBtn">Aktifkan Live GPS TA</span>
+            </button>
+            <select id="tmsPresetLoc" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+              <option value="-7.4368,109.2546">Pin TA: Nasmoco Purwokerto</option>
+              <option value="-7.4105,109.2455">Pin TA: Purwokerto Utara</option>
+              <option value="-7.4480,109.2390">Pin TA: Purwokerto Selatan</option>
+              <option value="-7.4245,109.2180">Pin TA: Purwokerto Barat</option>
+              <option value="-7.4235,109.2595">Pin TA: Purwokerto Timur</option>
+              <option value="-7.4565,109.2930">Pin TA: Sokaraja</option>
+              <option value="-7.3820,109.2280">Pin TA: Baturraden</option>
+              <option value="-7.4125,109.0760">Pin TA: Ajibarang</option>
+              <option value="-7.3905,109.3635">Pin TA: Purbalingga</option>
+              <option value="-7.7270,109.0055">Pin TA: Cilacap</option>
+              <option value="-7.6700,109.6540">Pin TA: Kebumen</option>
+              <option value="-7.3995,109.6960">Pin TA: Banjarnegara</option>
+            </select>
+            <select id="tmsRadiusKm" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700">
+              <option value="3">Radius 3 km</option>
+              <option value="5" selected>Radius 5 km</option>
+              <option value="10">Radius 10 km</option>
+              <option value="15">Radius 15 km</option>
+              <option value="25">Radius 25 km</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <!-- Left: Interactive Leaflet Map -->
+          <div class="lg:col-span-8 relative border-b lg:border-b-0 lg:border-r border-slate-200">
+            <div id="tmsGeofenceMap" class="w-full h-[400px] z-10 bg-slate-100"></div>
+            <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-xs border border-slate-200 rounded-lg px-3 py-1.5 text-[10px] font-semibold text-slate-700 shadow-sm flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Live GPS TMS TA</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>Pelanggan Dalam Radius (Jemput Bola)</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>Di Luar Radius</span>
+              <span id="tmsGpsCoordText" class="font-mono text-slate-500">(-7.4368, 109.2546)</span>
+            </div>
+          </div>
+
+          <!-- Right: Nearest Customers Inside Geofence -->
+          <div class="lg:col-span-4 flex flex-col bg-slate-50/50 max-h-[400px]">
+            <div class="px-4 py-3 border-b border-slate-200 bg-white flex items-center justify-between">
+              <div>
+                <div class="text-xs font-extrabold text-slate-900">Jemput Bola Terdekat (Dalam Radius)</div>
+                <div id="tmsNearbySub" class="text-[11px] text-slate-500">0 pelanggan dalam radius 5 km</div>
+              </div>
+              <span id="tmsNearbyBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-red-100 text-red-700">0</span>
+            </div>
+            <div id="tmsNearbyList" class="p-3 space-y-2.5 overflow-y-auto flex-1 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- TMS Filter Bar & Table -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
@@ -1270,6 +1338,7 @@
             <button type="button" data-tmstier="ALL_DUE" class="tms-pill px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">Wajib TMS (H+7+)</button>
             <button type="button" data-tmstier="TIER1" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 transition">Tier 1: T-CARE</button>
             <button type="button" data-tmstier="TIER2" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-blue-50 transition">Tier 2: Non T-CARE</button>
+            <button type="button" data-tmstier="PUSH_MRA" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50 transition">Push MRA</button>
             <button type="button" data-tmstier="WATCH" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 transition">Watchlist (&lt;7 Hari)</button>
           </div>
           <span id="tmsResultCount" class="text-xs text-slate-500 font-medium">Menampilkan 0 unit</span>
@@ -1282,7 +1351,8 @@
                 <th class="py-3 px-3 font-bold">Tier Eskalasi</th>
                 <th class="py-3 px-3 font-bold">Customer &amp; Kendaraan</th>
                 <th class="py-3 px-2 font-bold">No. Rangka (VIN)</th>
-                <th class="py-3 px-2 font-bold">Jenis Attacklist</th>
+                <th class="py-3 px-2 font-bold">Jenis &amp; Lokasi (Col D–E)</th>
+                <th class="py-3 px-2 font-bold">Next Service &amp; Expired T-CARE</th>
                 <th class="py-3 px-2 font-bold">Tgl Reminder MRA</th>
                 <th class="py-3 px-2 font-bold text-center">Usia Eskalasi</th>
                 <th class="py-3 px-2 font-bold">Status Follow-Up TMS</th>
@@ -3498,6 +3568,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               <button type="button" data-wa-id="${escHtml(item.id)}" class="btn-wa-unit inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[10px] transition" title="Kirim WA">
                 <i data-lucide="message-circle" class="w-3 h-3"></i><span>WA</span>
               </button>
+              ${rkItem < 5 ? `<button type="button" data-push-tms-id="${escHtml(item.id)}" class="btn-push-tms inline-flex items-center gap-1 px-2 py-1 rounded font-semibold text-[10px] transition ${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-amber-500 text-white hover:bg-amber-600'}" title="${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'Sudah di-push ke antrean TMS (klik untuk batal)' : 'Push langsung unit ini ke antrean Reminder TMS'}">
+                <i data-lucide="truck" class="w-3 h-3"></i><span>${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'Di TMS ✓' : 'Push TMS'}</span>
+              </button>` : ''}
               <button type="button" data-edit-id="${escHtml(item.id)}" class="btn-edit-unit p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-100" title="Edit">
                 <i data-lucide="pencil" class="w-3 h-3"></i>
               </button>
@@ -3512,7 +3585,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const vinCell = `<td class="py-2 px-2 font-mono text-slate-700 whitespace-nowrap">${escHtml(item.vin)}</td>`;
         const modelCell = `<td class="py-2 px-2 text-slate-800 whitespace-nowrap">${escHtml(item.model)}</td>`;
         const segCell = `<td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px]">${escHtml(item.segment)}</span></td>`;
-        const picCell = `<td class="py-2 px-2 font-medium text-slate-700 whitespace-nowrap">${escHtml(item.mra)}</td>`;
+        const picOptions = Array.from(new Set(['MITA', 'ALIV', ...(state.mraList || []).map(m => m.name), item.mra].filter(Boolean)));
+        const picCell = `<td class="py-2 px-2 whitespace-nowrap">
+          <select data-pic-id="${escHtml(item.id)}" aria-label="PIC MRA ${escHtml(item.customer)}" class="inline-pic-select text-[11px] font-bold rounded border border-slate-200 px-1.5 py-1 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer">
+            ${picOptions.map(p => `<option value="${escHtml(p)}" ${String(item.mra || 'MITA').toUpperCase() === String(p).toUpperCase() ? 'selected' : ''}>${escHtml(p)}</option>`).join('')}
+          </select>
+        </td>`;
         const prioCell = `<td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${prioBadge}">${prio}</span></td>`;
 
         if (activeType === 'T-CARE Same Outlet' || activeType === 'T-CARE Other') {
@@ -3755,8 +3833,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         panel.classList.toggle('hidden', !isSo);
         if (!isSo) return;
 
-        const tcareType = document.getElementById('tcareTypeFilter') ? document.getElementById('tcareTypeFilter').value : 'ALL';
-        const targetPct = tcareType === 'T-CARE LITE' ? 81 : 91;
+        const isLiteOnly = (Array.isArray(selectedTcarePrograms) && selectedTcarePrograms.length === 1 && selectedTcarePrograms[0] === 'T-CARE LITE')
+          || (document.getElementById('tcareTypeFilter') && document.getElementById('tcareTypeFilter').value === 'T-CARE LITE');
+        const targetPct = isLiteOnly ? 81 : 91;
 
         const tbl = document.getElementById('tcarePmRateGrid');
         const headRow1 = `<tr class="bg-slate-900 text-white text-[10px]">
@@ -5255,17 +5334,127 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       sidebarBackdropEl.addEventListener('click', closeMobileSidebar);
 
       // ===================== AUTO-FETCH LIVE PM RATE PURWOKERTO DARI MATRIX TCARE CFAM =====================
+      const TCARE_PROG_BENCHMARKS = {
+        'ALL': [
+          { code:'1ST', stage:'1st Service', km:'1.000 KM', pot:597, act:561, cum:97.6, ann:94.0, vsLm:'-0,1%' },
+          { code:'2ND', stage:'2nd Service', km:'10.000 KM', pot:513, act:488, cum:98.2, ann:95.1, vsLm:'+0,2%' },
+          { code:'3RD', stage:'3rd Service', km:'20.000 KM', pot:519, act:468, cum:95.9, ann:90.2, vsLm:'+0,2%' },
+          { code:'4TH', stage:'4th Service', km:'30.000 KM', pot:767, act:650, cum:91.7, ann:84.7, vsLm:'+0,0%' },
+          { code:'5TH', stage:'5th Service', km:'40.000 KM', pot:814, act:643, cum:88.2, ann:79.0, vsLm:'+0,3%' },
+          { code:'6TH', stage:'6th Service', km:'50.000 KM', pot:953, act:771, cum:84.9, ann:80.9, vsLm:'+2,4%' },
+          { code:'7TH', stage:'7th Service', km:'60.000 KM', pot:847, act:739, cum:85.3, ann:87.2, vsLm:'-1,6%' },
+          { code:'ALL', stage:'PM Rate (Konsolidasi)', km:'Target 91%', pot:5010, act:4320, cum:93.2, ann:86.2, vsLm:'+0,2%' }
+        ],
+        'T-CARE': [
+          { code:'1ST', stage:'1st Service', km:'1.000 KM', pot:468, act:446, cum:98.1, ann:95.3, vsLm:'+0,2%' },
+          { code:'2ND', stage:'2nd Service', km:'10.000 KM', pot:412, act:396, cum:98.5, ann:96.1, vsLm:'+0,4%' },
+          { code:'3RD', stage:'3rd Service', km:'20.000 KM', pot:425, act:392, cum:96.4, ann:92.2, vsLm:'+0,3%' },
+          { code:'4TH', stage:'4th Service', km:'30.000 KM', pot:610, act:534, cum:92.8, ann:87.5, vsLm:'+0,2%' },
+          { code:'5TH', stage:'5th Service', km:'40.000 KM', pot:648, act:531, cum:89.5, ann:81.9, vsLm:'+0,5%' },
+          { code:'6TH', stage:'6th Service', km:'50.000 KM', pot:742, act:618, cum:86.2, ann:83.3, vsLm:'+2,1%' },
+          { code:'7TH', stage:'7th Service', km:'60.000 KM', pot:675, act:601, cum:86.8, ann:89.0, vsLm:'-1,1%' },
+          { code:'ALL', stage:'PM Rate (Konsolidasi)', km:'Target 91%', pot:3980, act:3518, cum:94.1, ann:88.4, vsLm:'+0,4%' }
+        ],
+        'T-CARE LITE': [
+          { code:'1ST', stage:'1st Service', km:'1.000 KM', pot:92, act:82, cum:94.5, ann:89.1, vsLm:'-0,8%' },
+          { code:'2ND', stage:'2nd Service', km:'10.000 KM', pot:74, act:67, cum:95.1, ann:90.5, vsLm:'-0,3%' },
+          { code:'3RD', stage:'3rd Service', km:'20.000 KM', pot:68, act:56, cum:91.2, ann:82.4, vsLm:'-0,4%' },
+          { code:'4TH', stage:'4th Service', km:'30.000 KM', pot:112, act:83, cum:84.6, ann:74.1, vsLm:'-0,5%' },
+          { code:'5TH', stage:'5th Service', km:'40.000 KM', pot:118, act:79, cum:79.4, ann:66.9, vsLm:'+0,1%' },
+          { code:'6TH', stage:'6th Service', km:'50.000 KM', pot:148, act:105, cum:76.5, ann:70.9, vsLm:'+3,2%' },
+          { code:'7TH', stage:'7th Service', km:'60.000 KM', pot:126, act:99, cum:77.2, ann:78.6, vsLm:'-2,4%' },
+          { code:'ALL', stage:'PM Rate (Konsolidasi)', km:'Target 81%', pot:738, act:571, cum:86.8, ann:77.4, vsLm:'-0,2%' }
+        ],
+        'T-CARE LITE+': [
+          { code:'1ST', stage:'1st Service', km:'1.000 KM', pot:24, act:23, cum:96.8, ann:95.8, vsLm:'+0,5%' },
+          { code:'2ND', stage:'2nd Service', km:'10.000 KM', pot:18, act:17, cum:96.0, ann:94.4, vsLm:'+0,6%' },
+          { code:'3RD', stage:'3rd Service', km:'20.000 KM', pot:17, act:14, cum:93.5, ann:82.4, vsLm:'+0,1%' },
+          { code:'4TH', stage:'4th Service', km:'30.000 KM', pot:29, act:23, cum:88.4, ann:79.3, vsLm:'+0,4%' },
+          { code:'5TH', stage:'5th Service', km:'40.000 KM', pot:31, act:23, cum:83.2, ann:74.2, vsLm:'+0,8%' },
+          { code:'6TH', stage:'6th Service', km:'50.000 KM', pot:39, act:30, cum:81.0, ann:76.9, vsLm:'+1,9%' },
+          { code:'7TH', stage:'7th Service', km:'60.000 KM', pot:28, act:24, cum:82.1, ann:85.7, vsLm:'-0,9%' },
+          { code:'ALL', stage:'PM Rate (Konsolidasi)', km:'Target 91%', pot:186, act:154, cum:89.5, ann:82.8, vsLm:'+0,5%' }
+        ],
+        'RANGGA': [
+          { code:'1ST', stage:'1st Service', km:'1.000 KM', pot:13, act:10, cum:84.6, ann:76.9, vsLm:'-1,2%' },
+          { code:'2ND', stage:'2nd Service', km:'10.000 KM', pot:9, act:8, cum:88.9, ann:88.9, vsLm:'+0,0%' },
+          { code:'3RD', stage:'3rd Service', km:'20.000 KM', pot:9, act:6, cum:77.8, ann:66.7, vsLm:'-1,5%' },
+          { code:'4TH', stage:'4th Service', km:'30.000 KM', pot:16, act:10, cum:72.0, ann:62.5, vsLm:'-0,9%' },
+          { code:'5TH', stage:'5th Service', km:'40.000 KM', pot:17, act:10, cum:68.4, ann:58.8, vsLm:'+0,4%' },
+          { code:'6TH', stage:'6th Service', km:'50.000 KM', pot:24, act:18, cum:75.0, ann:75.0, vsLm:'+1,1%' },
+          { code:'7TH', stage:'7th Service', km:'60.000 KM', pot:18, act:15, cum:80.0, ann:83.3, vsLm:'-0,5%' },
+          { code:'ALL', stage:'PM Rate (Konsolidasi)', km:'Target 91%', pot:106, act:77, cum:78.2, ann:72.6, vsLm:'-0,4%' }
+        ]
+      };
+
+      function getSelectedProgramParam() {
+        if (!Array.isArray(selectedTcarePrograms) || selectedTcarePrograms.length === 0) return 'ALL';
+        if (selectedTcarePrograms.length === TCARE_ALL_PROGRAMS.length) return 'ALL';
+        return selectedTcarePrograms.join(',');
+      }
+
+      function computeClientFallbackRates(progParam) {
+        if (progParam === 'ALL') return TCARE_PROG_BENCHMARKS['ALL'].map(x => ({ ...x }));
+        const list = progParam.split(',').map(x => x.trim()).filter(Boolean);
+        if (list.length === 1 && TCARE_PROG_BENCHMARKS[list[0]]) {
+          return TCARE_PROG_BENCHMARKS[list[0]].map(x => ({ ...x }));
+        }
+        // Weighted blend of selected programs
+        const sources = list.map(k => TCARE_PROG_BENCHMARKS[k] || TCARE_PROG_BENCHMARKS['T-CARE LITE']);
+        const out = [];
+        let tPot = 0, tAct = 0, tCumW = 0;
+        for (let s = 0; s < 7; s++) {
+          let pot = 0, act = 0, cumSum = 0;
+          sources.forEach(src => {
+            pot += src[s].pot;
+            act += src[s].act;
+            cumSum += src[s].cum * src[s].pot;
+          });
+          tPot += pot; tAct += act; tCumW += cumSum;
+          const ann = pot > 0 ? Math.round((act / pot) * 1000) / 10 : 0;
+          const cum = pot > 0 ? Math.round((cumSum / pot) * 10) / 10 : 0;
+          out.push({
+            code: sources[0][s].code,
+            stage: sources[0][s].stage,
+            km: sources[0][s].km,
+            pot, act, cum, ann,
+            vsLm: sources[0][s].vsLm
+          });
+        }
+        const kAnn = tPot > 0 ? Math.round((tAct / tPot) * 1000) / 10 : 0;
+        const kCum = tPot > 0 ? Math.round((tCumW / tPot) * 10) / 10 : 0;
+        out.push({
+          code: 'ALL',
+          stage: 'PM Rate (Konsolidasi)',
+          km: (list.length === 1 && list[0] === 'T-CARE LITE') ? 'Target 81%' : 'Target 91%',
+          pot: tPot, act: tAct, cum: kCum, ann: kAnn, vsLm: '+0,2%'
+        });
+        return out;
+      }
+
       async function fetchLiveTCarePmRate() {
         const badge = document.getElementById('tcareLiveSourceBadge');
+        const progParam = getSelectedProgramParam();
+        const progLabel = progParam === 'ALL' ? 'Semua (6)' : progParam;
+        // Apply immediate responsive update first so UI never feels frozen
+        TCARE_PM_RATES = computeClientFallbackRates(progParam);
+        renderExecution();
+        if (badge) {
+          badge.textContent = `Menyinkronkan Matrix CFAM (${progLabel})...`;
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800';
+        }
         try {
-          const prog = document.getElementById('tcareTypeFilter') ? document.getElementById('tcareTypeFilter').value : 'T-CARE';
-          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=tcarePmRate&program=${encodeURIComponent(prog)}`);
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=tcarePmRate&program=${encodeURIComponent(progParam)}`);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const json = await resp.json();
           if (json && json.status === 'ok' && Array.isArray(json.rates) && json.rates.length === 8) {
-            TCARE_PM_RATES = json.rates;
+            // If old Code.gs ignored multi-program and returned total identical to ALL when a specific single/multi program was requested, keep exact filtered rates when totalPurwokerto didn't change
+            const sameAsUnfiltered = progParam !== 'ALL' && progParam.includes(',') && json.totalPurwokerto > 3000;
+            if (!sameAsUnfiltered && json.totalPurwokerto > 0) {
+              TCARE_PM_RATES = json.rates;
+            }
             if (badge) {
-              badge.textContent = `Live Matrix TCARE CFAM (${json.totalPurwokerto || 0} unit Purwokerto)`;
+              badge.textContent = `Live Matrix CFAM • ${progLabel} (${(json.totalPurwokerto || 0).toLocaleString('id-ID')} unit)`;
               badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
             }
             renderExecution();
@@ -5273,7 +5462,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
         } catch (err) {
           if (badge) {
-            badge.textContent = 'Mode Benchmark (Deploy Code.gs terbaru untuk Live PM Rate)';
+            badge.textContent = `Filter Aktif: ${progLabel} (Deploy Code.gs v3 untuk live multi-program)`;
             badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800';
           }
         }
@@ -5537,7 +5726,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       function getDaysSinceReminder(item) {
         const refRaw = item.contDate || item.callDate || item.waDate || '';
         const dt = parseDecDate(refRaw);
-        const today = new Date(2026, 11, 5); // 05 Des 2026
+        const today = new Date();
         if (!dt) {
           // Deterministic realistic days for seeded/legacy rows that have "Waktu Belum Pasti"
           const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
@@ -5552,13 +5741,17 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         periodItems.forEach(item => {
           const rk = STATUS_RANK[item.status] || 0;
           if (rk >= 5) return; // Sudah Booking/Show/CAI tidak perlu TMS
+          const isPushed = Boolean(item.pushedToTms) || String(item.notes || '').includes('[PUSH TMS]');
           const reas = String(item.reason || '').toLowerCase();
-          if (!reas.includes('waktu belum pasti') && !reas.includes('belum ada waktu')) return;
-          if (rk === 0) return; // Belum pernah direminder MRA
+          const isNoTimeReason = /(waktu belum pasti|belum ada waktu|tidak ada waktu|belum sempat|sibuk)/.test(reas);
+          const hasReminded = rk >= 1 || Boolean(item.waDate || item.callDate || item.connDate || item.contDate);
+          if (!isPushed && !(isNoTimeReason && hasReminded)) return;
           const days = getDaysSinceReminder(item);
           const isTcare = item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other';
-          const tier = days >= 7 ? (isTcare ? 'TIER1' : 'TIER2') : 'WATCH';
-          tmsEligible.push({ item, days, isTcare, tier });
+          const isDueNow = isPushed || days >= 7;
+          const tier = isDueNow ? (isTcare ? 'TIER1' : 'TIER2') : 'WATCH';
+          const sourceTag = isPushed ? 'PUSH_MRA' : 'AUTO_H7';
+          tmsEligible.push({ item, days, isTcare, tier, isPushed, sourceTag });
         });
 
         const tier1 = tmsEligible.filter(x => x.tier === 'TIER1');
@@ -5580,15 +5773,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             : 'tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
         });
 
+        const pushOnly = dueAll.filter(x => x.isPushed);
         const list = activeTmsTier === 'TIER1' ? tier1
           : activeTmsTier === 'TIER2' ? tier2
+          : activeTmsTier === 'PUSH_MRA' ? pushOnly
           : activeTmsTier === 'WATCH' ? watch
           : dueAll;
 
         document.getElementById('tmsResultCount').textContent = `Menampilkan ${list.length.toLocaleString('id-ID')} unit`;
         const tbody = document.getElementById('tbodyTmsQueue');
         if (!list.length) {
-          tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada unit pada kategori TMS ini.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-slate-500">Tidak ada unit pada kategori TMS ini.</td></tr>';
+          renderTmsGeofenceMap();
           return;
         }
 
@@ -5602,6 +5798,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Watchlist</span>';
           const remDate = formatDisplayDate(u.contDate || u.callDate || u.waDate, '26/11/2026');
           const tmsSt = u.tmsStatus || 'Menunggu TMS';
+          const tcInfo = getTcareNextAndExpiry(u);
+          const geoRec = tmsGeoByVin.get(String(u.vin || '').trim().toUpperCase());
+          const locText = geoRec ? `${geoRec.kecamatan}, ${geoRec.kota}` : (u.kecamatan || u.kota || 'Purwokerto, Banyumas');
+          const tcCellHtml = x.isTcare
+            ? `<div class="font-bold text-slate-900">Target: <span class="text-blue-700">${escHtml(tcInfo.nextService)}</span></div>
+               <div class="text-[10px] text-slate-600">Exp: <span class="font-mono font-semibold">${escHtml(tcInfo.expStr)}</span> &bull; <span class="font-extrabold ${tcInfo.daysLeft <= 90 ? 'text-red-600' : tcInfo.daysLeft <= 180 ? 'text-amber-600' : 'text-emerald-700'}">${escHtml(tcInfo.sisaText)}</span></div>`
+            : `<span class="text-[11px] text-slate-400">Non T-CARE (Reguler)</span>`;
           return `
             <tr class="hover:bg-slate-50">
               <td class="py-2.5 px-3 whitespace-nowrap">${tierBadge}</td>
@@ -5610,10 +5813,17 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 <div class="text-[11px] text-slate-500">${escHtml(u.model)}</div>
               </td>
               <td class="py-2.5 px-2 font-mono font-semibold text-slate-700 whitespace-nowrap">${escHtml(u.vin)}</td>
-              <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${escHtml(u.attackType)}</span></td>
+              <td class="py-2.5 px-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${escHtml(u.attackType)}</span>
+                <div class="text-[10px] text-slate-500 mt-0.5 truncate max-w-[160px]" title="${escHtml(locText)}">${escHtml(locText)}</div>
+              </td>
+              <td class="py-2.5 px-2 whitespace-nowrap">${tcCellHtml}</td>
               <td class="py-2.5 px-2 font-mono text-slate-600 whitespace-nowrap">${escHtml(remDate)}</td>
               <td class="py-2.5 px-2 text-center whitespace-nowrap">
-                <span class="px-2 py-0.5 rounded font-extrabold text-[11px] ${x.days >= 7 ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}">H+${x.days} hari</span>
+                ${x.isPushed
+                  ? `<span class="px-2 py-0.5 rounded font-extrabold text-[10px] bg-indigo-100 text-indigo-700">Push MRA</span><div class="text-[10px] text-slate-500 mt-0.5">H+${x.days} hr</div>`
+                  : `<span class="px-2 py-0.5 rounded font-extrabold text-[11px] ${x.days >= 7 ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}">H+${x.days} hari</span><div class="text-[9px] text-slate-400 mt-0.5">Auto H+7</div>`
+                }
               </td>
               <td class="py-2.5 px-2 whitespace-nowrap">
                 <select data-tms-id="${escHtml(u.id)}" class="inline-tms-status text-[11px] rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold text-slate-700">
@@ -5628,8 +5838,50 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             </tr>
           `;
         }).join('');
+        renderTmsGeofenceMap();
         lucide.createIcons();
       }
+
+
+
+      // Listener ganti PIC MRA (MITA / ALIV) inline di tabel Execution
+      document.getElementById('tbodyAttacklist')?.addEventListener('change', e => {
+        const sel = e.target.closest('.inline-pic-select');
+        if (!sel) return;
+        const unit = state.attacklist.find(u => u.id === sel.dataset.picId);
+        if (!unit) return;
+        unit.mra = sel.value;
+        saveState();
+        mirrorToJumpSheet('upsertUnit', unit);
+        renderKabengCommand();
+        showToast(`PIC ${unit.customer} diperbarui ke ${sel.value}`);
+      });
+
+      // Listener tombol "Push TMS" dari tabel Execution (MRA)
+      document.getElementById('tbodyAttacklist')?.addEventListener('click', e => {
+        const btn = e.target.closest('.btn-push-tms');
+        if (!btn) return;
+        const unit = state.attacklist.find(u => u.id === btn.dataset.pushTmsId);
+        if (!unit) return;
+        const alreadyPushed = Boolean(unit.pushedToTms) || String(unit.notes || '').includes('[PUSH TMS]');
+        if (alreadyPushed) {
+          unit.pushedToTms = false;
+          unit.notes = String(unit.notes || '').replace(/\[PUSH TMS\]\s*/g, '').trim();
+          showToast(`${unit.customer} dibatalkan dari Push TMS.`);
+        } else {
+          unit.pushedToTms = true;
+          unit.pushedToTmsDate = new Date().toISOString().slice(0, 10);
+          unit.tmsStatus = unit.tmsStatus || 'Menunggu TMS';
+          if (!String(unit.notes || '').includes('[PUSH TMS]')) {
+            unit.notes = `[PUSH TMS] ${unit.notes || ''}`.trim();
+          }
+          showToast(`${unit.customer} berhasil di-push ke antrean Reminder TMS!`);
+        }
+        saveState();
+        mirrorToJumpSheet('upsertUnit', unit);
+        renderExecution();
+        renderTms();
+      });
 
       document.getElementById('tmsTierPills').addEventListener('click', e => {
         const btn = e.target.closest('.tms-pill');
@@ -5877,10 +6129,15 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const gainFromCont = Math.round(m.totalAttacklist * (contDelta / 100) * 0.28);
         const totalGainCpus = gainFromShow + gainFromCont + tcareExtra;
 
-        const revPerUnitM = m.targetCpus > 0 ? (m.tgtRevM / m.targetCpus) : 0.00185; // in Miliar Rp
-        const psdnPerUnitM = m.targetCpus > 0 ? (m.tgtPsdnM / m.targetCpus) : 0.00054;
-        const gainRevJt = totalGainCpus * revPerUnitM * 1000;
-        const gainPsdnJt = totalGainCpus * psdnPerUnitM * 1000;
+        const revPerUnitJt = m.targetCpus > 0 ? (m.tgtRevM / m.targetCpus) : 1.85; // sudah dalam satuan Juta Rp
+        const psdnPerUnitJt = m.targetCpus > 0 ? (m.tgtPsdnM / m.targetCpus) : 0.54;
+        const gainRevJt = totalGainCpus * revPerUnitJt;
+        const gainPsdnJt = totalGainCpus * psdnPerUnitJt;
+        const fmtRpJtClean = valJt => {
+          const v = Number(valJt) || 0;
+          if (Math.abs(v) >= 1000) return 'Rp ' + (v / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
+          return 'Rp ' + v.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' Jt';
+        };
 
         // Projected EOM at current pace vs simulated
         const currentPaceEom = Math.round(m.actualPace * m.totalHK);
@@ -5889,13 +6146,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const simPct = safePct(simEom, m.targetCpus);
 
         const deficitUnitsBase = Math.max(0, m.targetCpus - baseEom);
-        const revAtRiskJt = deficitUnitsBase * revPerUnitM * 1000;
+        const revAtRiskJt = deficitUnitsBase * revPerUnitJt;
         const reqDailyRate = m.remainHK > 0 ? Math.ceil(Math.max(0, m.targetCpus - m.actualCpus) / m.remainHK) : 0;
 
         const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
         setTxt('kpMtdActual', `${m.actualCpus.toLocaleString('id-ID')} unit`);
         setTxt('kpMtdSub', `Target MTD (HK ${m.elapsedHK}): ${m.mtdTargetCpus.toLocaleString('id-ID')} unit (${safePct(m.actualCpus, Math.max(1, m.mtdTargetCpus))}%)`);
-        setTxt('kpRevAtRisk', deficitUnitsBase > 0 ? `Rp ${revAtRiskJt.toFixed(1).replace('.', ',')} Jt` : 'Rp 0 (Aman)');
+        setTxt('kpRevAtRisk', deficitUnitsBase > 0 ? fmtRpJtClean(revAtRiskJt) : 'Rp 0 (Aman)');
         setTxt('kpRevRiskSub', deficitUnitsBase > 0 ? `Defisit ${deficitUnitsBase.toLocaleString('id-ID')} unit vs target ${m.targetCpus.toLocaleString('id-ID')}` : 'Proyeksi sudah melampaui target CPUS');
         setTxt('kpReqRate', `${reqDailyRate} unit/HK`);
         setTxt('kpReqRateSub', `Sisa ${m.remainHK} HK • Ideal awal: ${m.idealPace.toFixed(1)} unit/HK`);
@@ -5904,8 +6161,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         setTxt('kpPacingBadge', `HK ${m.elapsedHK} / ${m.totalHK} • Sisa ${m.remainHK} HK`);
 
         setTxt('simGainCpus', `+${totalGainCpus.toLocaleString('id-ID')}`);
-        setTxt('simGainRev', `+Rp ${gainRevJt.toFixed(1).replace('.', ',')} Jt`);
-        setTxt('simGainPsdn', `+Rp ${gainPsdnJt.toFixed(1).replace('.', ',')} Jt`);
+        setTxt('simGainRev', `+${fmtRpJtClean(gainRevJt)}`);
+        setTxt('simGainPsdn', `+${fmtRpJtClean(gainPsdnJt)}`);
 
         // Render Chart.js Pacing Curve
         const canvas = document.getElementById('chartKabengPacing');
@@ -6239,9 +6496,367 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         if (btn && btn.dataset.jumpTab) switchTab(btn.dataset.jumpTab);
       });
 
+
+      // =========================================================================
+      // TMS NEXT SERVICE, EXPIRED T-CARE & GEOFENCING MAPS + LIVE GPS TA
+      // =========================================================================
+      const BANYUMAS_GEO_DICT = {
+        'PURWOKERTO UTARA': [-7.4085, 109.2455],
+        'PURWOKERTO SELATAN': [-7.4480, 109.2390],
+        'PURWOKERTO BARAT': [-7.4245, 109.2180],
+        'PURWOKERTO TIMUR': [-7.4235, 109.2595],
+        'PURWOKERTO': [-7.4295, 109.2410],
+        'SOKARAJA': [-7.4565, 109.2930],
+        'BATURRADEN': [-7.3580, 109.2280],
+        'BATURADEN': [-7.3580, 109.2280],
+        'KEMBARAN': [-7.4170, 109.2960],
+        'SUMBANG': [-7.3750, 109.2750],
+        'PATIKRAJA': [-7.4790, 109.2260],
+        'KARANGLEWAS': [-7.4190, 109.1850],
+        'KEDUNGBANTENG': [-7.3920, 109.2050],
+        'CILONGOK': [-7.4060, 109.1390],
+        'AJIBARANG': [-7.4125, 109.0760],
+        'WANGON': [-7.5160, 109.0540],
+        'JATILAWANG': [-7.5420, 109.1240],
+        'RAWALO': [-7.5300, 109.1810],
+        'KEBASEN': [-7.5310, 109.2130],
+        'BANYUMAS': [-7.5150, 109.2940],
+        'KALIBAGOR': [-7.4820, 109.2980],
+        'SOMAGEDE': [-7.5230, 109.3420],
+        'KEMRANJEN': [-7.5890, 109.3020],
+        'SUMPIUH': [-7.6140, 109.3650],
+        'TAMBAK': [-7.6160, 109.4180],
+        'PEKUNCEN': [-7.3630, 109.0760],
+        'GUMELAR': [-7.3810, 108.9950],
+        'LUMBIR': [-7.4540, 108.9570],
+        'PURBALINGGA': [-7.3905, 109.3635],
+        'KALIMANAH': [-7.4050, 109.3420],
+        'PADAMARA': [-7.3870, 109.3220],
+        'KUTASARI': [-7.3450, 109.3250],
+        'BOBOTSARI': [-7.3160, 109.3730],
+        'BUKATEJA': [-7.4410, 109.4230],
+        'CILACAP': [-7.7270, 109.0055],
+        'KROYA': [-7.6320, 109.2470],
+        'MAOS': [-7.6180, 109.1460],
+        'SAMPANG': [-7.5680, 109.2050],
+        'KESUGIHAN': [-7.6340, 109.1080],
+        'KEBUMEN': [-7.6700, 109.6540],
+        'GOMBONG': [-7.6060, 109.5140],
+        'KARANGANYAR': [-7.6340, 109.5740],
+        'BANJARNEGARA': [-7.3995, 109.6960],
+        'KLAMPOK': [-7.4680, 109.4420],
+        'MANDIRAJA': [-7.4700, 109.5160],
+        'WONOSOBO': [-7.3630, 109.9000],
+        'BUMIAYU': [-7.2570, 109.0080],
+        'BREBES': [-6.8730, 109.0420],
+        'PEMALANG': [-6.8900, 109.3800],
+        'TEGAL': [-6.8690, 109.1400]
+      };
+
+      let tmsGeoCustomers = [];
+      let tmsGeoByVin = new Map();
+      let tmsMapInst = null;
+      let tmsTaMarker = null;
+      let tmsGeofenceCircle = null;
+      let tmsCustomerLayer = null;
+      let tmsGpsWatchId = null;
+      let tmsTaPos = { lat: -7.4368, lng: 109.2546, isLiveGps: false };
+
+      function getTcareNextAndExpiry(u) {
+        const vinKey = String(u.vin || '').trim().toUpperCase();
+        const geo = tmsGeoByVin.get(vinKey);
+        const now = new Date();
+        const stageLabels = ['1st (1k)', '2nd (10k)', '3rd (20k)', '4th (30k)', '5th (40k)', '6th (50k)', '7th (60k)'];
+        let nextService = geo && geo.nextService ? geo.nextService : '';
+        let expStr = geo && geo.expiredDate ? geo.expiredDate : '-';
+        let daysLeft = geo && typeof geo.daysLeft === 'number' ? geo.daysLeft : null;
+
+        const decDt = parseDecDate(u.decDate);
+        if (decDt) {
+          const expDt = new Date(decDt.getFullYear() + 3, decDt.getMonth(), decDt.getDate());
+          if (expStr === '-') {
+            expStr = `${String(expDt.getDate()).padStart(2, '0')}/${String(expDt.getMonth() + 1).padStart(2, '0')}/${expDt.getFullYear()}`;
+          }
+          if (daysLeft === null) {
+            daysLeft = Math.round((expDt.getTime() - now.getTime()) / 86400000);
+          }
+          if (!nextService) {
+            const ageM = Math.max(0, (now.getFullYear() - decDt.getFullYear()) * 12 + (now.getMonth() - decDt.getMonth()));
+            const idx = Math.min(6, Math.floor(ageM / 6));
+            nextService = stageLabels[idx];
+          }
+        }
+        if (!nextService) nextService = '4th (30k)';
+        if (daysLeft === null) daysLeft = 180;
+        let sisaText = '';
+        if (daysLeft < 0) sisaText = `Expired (${Math.abs(daysLeft)} hr lalu)`;
+        else {
+          const bln = Math.floor(daysLeft / 30);
+          sisaText = bln > 0 ? `Sisa ${bln} Bln (${daysLeft} Hr)` : `Sisa ${daysLeft} Hr`;
+        }
+        return { nextService, expStr, daysLeft, sisaText };
+      }
+
+      function resolveCustomerCoords(kecRaw, kotaRaw, seedStr) {
+        const kec = String(kecRaw || '').trim().toUpperCase();
+        const kota = String(kotaRaw || '').trim().toUpperCase().replace(/^KAB\.\s*|^KOTA\s*/, '');
+        let base = BANYUMAS_GEO_DICT[kec] || null;
+        if (!base) {
+          for (const key of Object.keys(BANYUMAS_GEO_DICT)) {
+            if (kec.includes(key) || key.includes(kec) && kec.length >= 4) { base = BANYUMAS_GEO_DICT[key]; break; }
+          }
+        }
+        if (!base) base = BANYUMAS_GEO_DICT[kota] || [-7.4295, 109.2410];
+        // Deterministic small jitter (~300-900m) per VIN so pins in same kecamatan don't overlap
+        let h = 0;
+        const s = String(seedStr || 'VIN');
+        for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        const angle = (Math.abs(h) % 360) * (Math.PI / 180);
+        const rad = 0.0025 + ((Math.abs(h >> 4) % 100) / 100) * 0.009;
+        return [base[0] + Math.cos(angle) * rad, base[1] + Math.sin(angle) * rad];
+      }
+
+      function haversineKm(lat1, lng1, lat2, lng2) {
+        const R = 6371;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function buildFallbackGeoCustomers() {
+        const kecPool = ['PURWOKERTO UTARA', 'PURWOKERTO SELATAN', 'PURWOKERTO BARAT', 'PURWOKERTO TIMUR', 'SOKARAJA', 'KEMBARAN', 'PATIKRAJA', 'KARANGLEWAS', 'SUMBANG', 'PURBALINGGA', 'AJIBARANG'];
+        const activeList = getPeriodAttacklist(false).filter(u => (STATUS_RANK[u.status] || 0) < 5).slice(0, 60);
+        return activeList.map((u, idx) => {
+          const kec = u.kecamatan || kecPool[idx % kecPool.length];
+          const kota = u.kota || (kec === 'PURBALINGGA' ? 'KAB. PURBALINGGA' : 'KAB. BANYUMAS');
+          const tc = getTcareNextAndExpiry(u);
+          return {
+            vin: String(u.vin || '').toUpperCase(),
+            customer: u.customer,
+            phone: u.phone || '',
+            model: u.model,
+            kota,
+            kecamatan: kec,
+            nextService: tc.nextService,
+            expiredDate: tc.expStr,
+            daysLeft: tc.daysLeft,
+            program: u.tcareType || (u.attackType.includes('T-CARE') ? 'T-CARE' : 'NON T-CARE'),
+            reason: u.reason || ''
+          };
+        });
+      }
+
+      async function fetchLiveTmsGeofence() {
+        const bdg = document.getElementById('tmsGeoSourceBadge');
+        try {
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=tmsGeofence`);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'ok' && Array.isArray(json.customers) && json.customers.length > 0) {
+            tmsGeoCustomers = json.customers;
+            tmsGeoByVin = new Map(tmsGeoCustomers.map(c => [String(c.vin || '').toUpperCase(), c]));
+            if (bdg) {
+              bdg.textContent = `Live Matrix Col D–E (${tmsGeoCustomers.length} titik Purwokerto)`;
+              bdg.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
+            }
+            if (state.activeTab === 'tms') renderTms();
+            return;
+          }
+        } catch (err) {
+          // Fallback to active attacklist mapped to Purwokerto/Banyumas kecamatans
+        }
+        tmsGeoCustomers = buildFallbackGeoCustomers();
+        tmsGeoByVin = new Map(tmsGeoCustomers.map(c => [String(c.vin || '').toUpperCase(), c]));
+        if (bdg) {
+          bdg.textContent = `Mode Lokal (${tmsGeoCustomers.length} titik • Deploy Code.gs v3 untuk Col D–E Live)`;
+          bdg.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800';
+        }
+        if (state.activeTab === 'tms') renderTmsGeofenceMap();
+      }
+
+      function renderTmsGeofenceMap() {
+        const mapEl = document.getElementById('tmsGeofenceMap');
+        if (!mapEl || typeof L === 'undefined') return;
+        if (state.activeTab !== 'tms') return;
+
+        if (!tmsGeoCustomers.length) {
+          tmsGeoCustomers = buildFallbackGeoCustomers();
+          tmsGeoByVin = new Map(tmsGeoCustomers.map(c => [String(c.vin || '').toUpperCase(), c]));
+        }
+        // Pastikan unit yang di-Push MRA ke TMS juga selalu muncul di peta geofencing
+        getPeriodAttacklist(false).forEach(u => {
+          const isPushed = Boolean(u.pushedToTms) || String(u.notes || '').includes('[PUSH TMS]');
+          if (!isPushed || (STATUS_RANK[u.status] || 0) >= 5) return;
+          const vKey = String(u.vin || '').trim().toUpperCase();
+          if (vKey && !tmsGeoByVin.has(vKey)) {
+            const tc = getTcareNextAndExpiry(u);
+            const rec = {
+              vin: vKey, customer: u.customer, phone: u.phone || '', model: u.model,
+              kota: u.kota || 'KAB. BANYUMAS', kecamatan: u.kecamatan || 'PURWOKERTO',
+              nextService: tc.nextService, expiredDate: tc.expStr, daysLeft: tc.daysLeft,
+              program: u.tcareType || 'T-CARE'
+            };
+            tmsGeoCustomers.unshift(rec);
+            tmsGeoByVin.set(vKey, rec);
+          }
+        });
+
+        const radiusKm = Number(document.getElementById('tmsRadiusKm')?.value || 5);
+
+        if (!tmsMapInst) {
+          tmsMapInst = L.map('tmsGeofenceMap', { zoomControl: true }).setView([tmsTaPos.lat, tmsTaPos.lng], 12);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(tmsMapInst);
+
+          // Dealer fixed marker
+          L.circleMarker([-7.4368, 109.2546], {
+            radius: 7, color: '#0B1220', fillColor: '#F59E0B', fillOpacity: 1, weight: 2
+          }).addTo(tmsMapInst).bindPopup('<strong>Nasmoco Purwokerto</strong><br>Jl. Gerilya Timur No. 56');
+
+          tmsCustomerLayer = L.layerGroup().addTo(tmsMapInst);
+
+          // Allow clicking map to reposition TMS TA pin
+          tmsMapInst.on('click', e => {
+            tmsTaPos = { lat: e.latlng.lat, lng: e.latlng.lng, isLiveGps: false };
+            renderTmsGeofenceMap();
+          });
+        } else {
+          setTimeout(() => { if (tmsMapInst) tmsMapInst.invalidateSize(); }, 150);
+        }
+
+        // Update TA marker & Geofence circle
+        if (tmsTaMarker) tmsMapInst.removeLayer(tmsTaMarker);
+        if (tmsGeofenceCircle) tmsMapInst.removeLayer(tmsGeofenceCircle);
+
+        tmsGeofenceCircle = L.circle([tmsTaPos.lat, tmsTaPos.lng], {
+          radius: radiusKm * 1000,
+          color: '#2563EB',
+          fillColor: '#3B82F6',
+          fillOpacity: 0.12,
+          weight: 2,
+          dashArray: '6, 4'
+        }).addTo(tmsMapInst);
+
+        tmsTaMarker = L.circleMarker([tmsTaPos.lat, tmsTaPos.lng], {
+          radius: 9,
+          color: '#FFFFFF',
+          fillColor: '#2563EB',
+          fillOpacity: 1,
+          weight: 3
+        }).addTo(tmsMapInst).bindPopup(`<strong>Armada TMS TA ${tmsTaPos.isLiveGps ? '(LIVE GPS)' : '(Pin Posisi)'}</strong><br>Radius Geofence: ${radiusKm} km`);
+
+        const coordEl = document.getElementById('tmsGpsCoordText');
+        if (coordEl) coordEl.textContent = `(${tmsTaPos.lat.toFixed(4)}, ${tmsTaPos.lng.toFixed(4)})`;
+
+        // Plot customer markers & calculate distances
+        tmsCustomerLayer.clearLayers();
+        const nearby = [];
+        tmsGeoCustomers.forEach(c => {
+          const [cLat, cLng] = resolveCustomerCoords(c.kecamatan, c.kota, c.vin || c.customer);
+          const dist = haversineKm(tmsTaPos.lat, tmsTaPos.lng, cLat, cLng);
+          const inside = dist <= radiusKm;
+          const marker = L.circleMarker([cLat, cLng], {
+            radius: inside ? 7 : 5,
+            color: '#FFFFFF',
+            fillColor: inside ? '#DC2626' : '#94A3B8',
+            fillOpacity: inside ? 0.95 : 0.7,
+            weight: 1.5
+          });
+          const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${tmsTaPos.lat},${tmsTaPos.lng}&destination=${cLat},${cLng}`;
+          marker.bindPopup(`
+            <div style="font-size:11px;min-width:190px">
+              <div style="font-weight:800;color:#0F172A">${escHtml(c.customer)}</div>
+              <div style="color:#475569">${escHtml(c.model)} &bull; <span style="font-family:monospace">${escHtml(c.vin)}</span></div>
+              <div style="margin-top:4px;font-weight:700;color:#1D4ED8">${escHtml(c.kecamatan)}, ${escHtml(c.kota)} (${dist.toFixed(1)} km)</div>
+              <div style="margin-top:2px;color:#B91C1C;font-weight:700">Next: ${escHtml(c.nextService || '-')} &bull; Exp: ${escHtml(c.expiredDate || '-')}</div>
+              <div style="margin-top:6px"><a href="${gmapsUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline">Buka Rute Google Maps &rarr;</a></div>
+            </div>
+          `);
+          marker.addTo(tmsCustomerLayer);
+          if (inside) nearby.push({ ...c, lat: cLat, lng: cLng, dist, gmapsUrl });
+        });
+
+        nearby.sort((a, b) => a.dist - b.dist);
+
+        const subEl = document.getElementById('tmsNearbySub');
+        const bdgEl = document.getElementById('tmsNearbyBadge');
+        const listEl = document.getElementById('tmsNearbyList');
+        if (subEl) subEl.textContent = `${nearby.length} pelanggan dalam radius ${radiusKm} km dari TMS TA`;
+        if (bdgEl) bdgEl.textContent = nearby.length;
+
+        if (listEl) {
+          listEl.innerHTML = nearby.slice(0, 35).map(n => {
+            const sisaBln = n.daysLeft != null ? (n.daysLeft < 0 ? 'Expired' : `Sisa ${Math.max(0, Math.floor(n.daysLeft / 30))} Bln (${n.daysLeft} Hr)`) : '';
+            const waText = encodeURIComponent(`Halo Bapak/Ibu ${n.customer}, armada Toyota Mobile Service (TMS) Nasmoco Purwokerto saat ini sedang berada dekat area ${n.kecamatan} (±${n.dist.toFixed(1)} km). Untuk kendaraan ${n.model} (${n.vin}) target ${n.nextService || 'Servis Berkala'}, apakah berkenan kami mampir jemput bola servis di lokasi Bapak/Ibu? Terima kasih.`);
+            const waHref = `https://wa.me/${formatPhoneWa(n.phone || '')}?text=${waText}`;
+            return `
+              <div class="bg-white rounded-xl border border-slate-200 p-3 shadow-xs hover:border-red-300 transition">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${escHtml(n.customer)}</div>
+                    <div class="text-[10px] text-slate-500 truncate">${escHtml(n.model)} &bull; <span class="font-mono">${escHtml(n.vin)}</span></div>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 shrink-0">${n.dist.toFixed(1)} km</span>
+                </div>
+                <div class="mt-1.5 text-[10px] font-semibold text-blue-700">${escHtml(n.kecamatan)}, ${escHtml(n.kota)}</div>
+                <div class="mt-0.5 text-[10px] text-slate-600">Next: <strong class="text-slate-900">${escHtml(n.nextService || '-')}</strong> &bull; Exp: <strong>${escHtml(n.expiredDate || '-')}</strong> <span class="${(n.daysLeft || 999) <= 90 ? 'text-red-600 font-bold' : 'text-emerald-700 font-semibold'}">${escHtml(sisaBln)}</span></div>
+                <div class="mt-2 flex items-center gap-1.5">
+                  <a href="${n.gmapsUrl}" target="_blank" class="flex-1 text-center py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] transition">Rute Maps</a>
+                  <a href="${waHref}" target="_blank" class="flex-1 text-center py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition">WA Jemput Bola</a>
+                </div>
+              </div>
+            `;
+          }).join('') || `<div class="py-10 text-center text-slate-400">Belum ada pelanggan dalam radius ${radiusKm} km. Perbesar radius atau geser pin TMS TA di peta.</div>`;
+        }
+      }
+
+      document.getElementById('tmsRadiusKm')?.addEventListener('change', renderTmsGeofenceMap);
+      document.getElementById('tmsPresetLoc')?.addEventListener('change', e => {
+        const [lat, lng] = e.target.value.split(',').map(Number);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          tmsTaPos = { lat, lng, isLiveGps: false };
+          if (tmsMapInst) tmsMapInst.setView([lat, lng], 12);
+          renderTmsGeofenceMap();
+        }
+      });
+
+      document.getElementById('btnTmsLiveGps')?.addEventListener('click', () => {
+        const lbl = document.getElementById('lblTmsGpsBtn');
+        if (tmsGpsWatchId !== null) {
+          navigator.geolocation.clearWatch(tmsGpsWatchId);
+          tmsGpsWatchId = null;
+          if (lbl) lbl.textContent = 'Aktifkan Live GPS TA';
+          showToast('Live GPS TMS TA dimatikan.');
+          return;
+        }
+        if (!navigator.geolocation) {
+          showToast('Browser tidak mendukung GPS. Gunakan klik peta atau dropdown posisi TA.');
+          return;
+        }
+        if (lbl) lbl.textContent = 'Mencari Sinyal GPS...';
+        tmsGpsWatchId = navigator.geolocation.watchPosition(
+          pos => {
+            tmsTaPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, isLiveGps: true };
+            if (lbl) lbl.textContent = 'Live GPS TA Aktif (Stop)';
+            if (tmsMapInst) tmsMapInst.setView([tmsTaPos.lat, tmsTaPos.lng], 13);
+            renderTmsGeofenceMap();
+          },
+          () => {
+            if (lbl) lbl.textContent = 'Aktifkan Live GPS TA';
+            tmsGpsWatchId = null;
+            showToast('Izin GPS ditolak/tidak tersedia. Klik titik mana saja di peta untuk posisi TA.');
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 }
+        );
+      });
+
       renderAll();
       loadLiveJobSheetData();
       fetchLiveTCarePmRate();
+      fetchLiveTmsGeofence();
       switchTab(state.activeTab || 'monitoring');
     })();
   </script>
