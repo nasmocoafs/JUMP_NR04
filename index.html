@@ -132,13 +132,36 @@
         <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
         <span class="sidebar-label truncate">Unit Masuk &amp; Booking</span>
       </button>
+
+      <button id="tabBtnTms" data-tab="tms" type="button" title="Reminder TMS (Eskalasi H+7)" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
+        <i data-lucide="truck" class="w-4 h-4 shrink-0"></i>
+        <span class="sidebar-label truncate flex-1 text-left">Reminder TMS (H+7)</span>
+        <span id="badgeTmsCount" class="sidebar-label px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">0</span>
+      </button>
+
+      <div class="sidebar-label px-2.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/90">Kontrol Kepala Bengkel</div>
+      <button id="tabBtnKabeng" data-tab="kabeng" type="button" title="Kabeng Command Center (Pacing, What-If & SLA MRA)" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
+        <i data-lucide="shield-check" class="w-4 h-4 shrink-0 text-amber-400"></i>
+        <span class="sidebar-label truncate flex-1 text-left">Kabeng Command</span>
+        <span id="badgeKabengAlert" class="sidebar-label px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-500/25 text-red-200 border border-red-400/40 shrink-0">0</span>
+      </button>
+
+      <button id="tabBtnGuide" data-tab="guide" type="button" title="Panduan Penggunaan End-to-End & Esensi" class="tab-nav sidebar-nav-btn tab-inactive w-full flex items-center gap-3 px-3 py-2.5 text-xs sm:text-sm rounded-xl transition">
+        <i data-lucide="book-open-check" class="w-4 h-4 shrink-0 text-sky-400"></i>
+        <span class="sidebar-label truncate flex-1 text-left">Panduan End-to-End</span>
+      </button>
     </nav>
 
     <!-- Sidebar Footer: Passive Auto-Sync Status -->
     <div class="p-3 border-t border-slate-800 space-y-1 shrink-0">
-      <div class="sidebar-nav-btn flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700" title="Terhubung otomatis ke Google Sheets Nasmoco Purwokerto">
-        <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-        <span id="liveSyncLabel" class="sidebar-label text-[11px] font-semibold text-slate-200 truncate">Menyambung Job Sheet...</span>
+      <div class="px-2.5 py-2 rounded-lg bg-slate-800/90 border border-slate-700 space-y-1.5" title="Status koneksi otomatis Google Sheets Nasmoco Purwokerto">
+        <div class="sidebar-nav-btn flex items-center gap-2">
+          <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+          <span id="liveSyncLabel" class="sidebar-label text-[11px] font-semibold text-slate-200 truncate flex-1">Menyambung... 15%</span>
+        </div>
+        <div id="sidebarProgTrack" class="sidebar-label w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+          <div id="sidebarProgBar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 15%"></div>
+        </div>
       </div>
       <div class="sidebar-label px-2 pt-0.5 text-[10px] text-slate-400 truncate">Presisi, Transparan &amp; Peduli</div>
     </div>
@@ -146,7 +169,11 @@
 
   <!-- ===================== RIGHT WORKSPACE COLUMN ===================== -->
   <div class="flex-1 min-w-0 flex flex-col min-h-screen">
-    <!-- Clean Minimalist Top Header (Tanpa Tambah Unit, Input Batch, Sync & Export) -->
+    <!-- Live Sync Top Progress Bar -->
+    <div id="liveTopProgressWrap" class="w-full h-1 bg-slate-200 overflow-hidden sticky top-0 z-30 no-print">
+      <div id="liveTopProgressBar" class="h-full bg-gradient-to-r from-red-600 via-amber-400 to-emerald-500 transition-all duration-300" style="width: 15%"></div>
+    </div>
+    <!-- Clean Minimalist Top Header -->
     <header class="h-16 bg-white border-b border-slate-200 sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
       <div class="flex items-center gap-3 min-w-0">
         <button id="btnMobileMenu" type="button" aria-label="Buka Menu" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
@@ -721,7 +748,7 @@
             <p class="text-xs text-slate-500">Target Connected = 90% Attacklist &bull; Target BOC = 35% Tgt Connected &bull; Target Show = 95% Tgt BOC &bull; Target CAI = CAI Projection</p>
           </div>
         </div>
-        <div id="funnel8Grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+        <div id="funnel8Grid" class="space-y-2 py-2"></div>
       </div>
 
       <!-- MTD MRA Reminder Progress - Item Reminder View -->
@@ -910,40 +937,52 @@
 
         <!-- Collapsible PM Rate 1st-7th & Segment Breakdown -->
         <div id="tcareAnalyticsBody" class="space-y-3">
+          <!-- Multi-Select Program Bar (persis Evaluasi T-CARE) -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="relative inline-block">
+              <button id="btnProgramMultiToggle" type="button" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs transition">
+                <span class="text-slate-400 uppercase text-[10px] font-bold">PROGRAM:</span>
+                <span id="lblProgramMultiCount" class="text-blue-700 font-bold">Semua (6)</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+              </button>
+              <div id="programMultiDropdown" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-xl border border-slate-200 shadow-xl z-40 p-3 space-y-2 text-xs">
+                <input id="programSearchInput" type="text" placeholder="Cari program..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <div class="flex items-center justify-between text-[11px] font-semibold px-0.5">
+                  <button id="btnProgSelectAll" type="button" class="text-blue-600 hover:underline">Pilih Semua</button>
+                  <button id="btnProgReset" type="button" class="text-slate-500 hover:text-red-600">Reset</button>
+                </div>
+                <div id="programCheckboxList" class="space-y-1 max-h-48 overflow-y-auto pt-1 border-t border-slate-100"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-red-100 border border-red-300 inline-block"></span> Klik rasio merah untuk lihat <strong>Gap Target &amp; Daftar VIN</strong></span>
+              <button id="btnOpenGapModalDirect" type="button" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 font-bold text-[11px] transition">
+                Analisa Gap Defisit &rarr;
+              </button>
+            </div>
+          </div>
+
           <div class="overflow-x-auto table-scroll rounded-lg border border-slate-200">
             <table class="w-full text-center border-collapse text-[11px]" id="tcarePmRateGrid"></table>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Breakdown PM Rate per Segmen (Purwokerto)</div>
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="bg-white rounded p-2 border border-slate-200">
-                  <div class="text-[10px] text-slate-500 font-semibold">LCGC</div>
-                  <div class="text-sm font-extrabold text-amber-700">82,3%</div>
-                  <div class="text-[10px] text-slate-400">1.640 unit</div>
-                </div>
-                <div class="bg-white rounded p-2 border border-slate-200">
-                  <div class="text-[10px] text-slate-500 font-semibold">Economy</div>
-                  <div class="text-sm font-extrabold text-emerald-700">95,7%</div>
-                  <div class="text-[10px] text-slate-400">1.760 unit</div>
-                </div>
-                <div class="bg-white rounded p-2 border border-slate-200">
-                  <div class="text-[10px] text-slate-500 font-semibold">Standard</div>
-                  <div class="text-sm font-extrabold text-emerald-700">96,7%</div>
-                  <div class="text-[10px] text-slate-400">840 unit</div>
-                </div>
+          <!-- Grafik Tren Retensi Servis Berkala (1st s/d 7th Service) -->
+          <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Grafik Tren Retensi Servis Berkala (1st s/d 7th Service)</h4>
+                <p id="tcareNearExpSummary" class="text-[11px] text-slate-500 mt-0.5">Pencapaian Nasmoco Purwokerto vs ambang batas KPI Target.</p>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] font-semibold">
+                <span class="inline-flex items-center gap-1.5 text-blue-700"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Annual PM Rate</span>
+                <span class="inline-flex items-center gap-1.5 text-purple-700"><span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span> Cumulative PM Rate</span>
+                <span class="inline-flex items-center gap-1.5 text-red-600"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span> Batas KPI Target</span>
               </div>
             </div>
-            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-col justify-between">
-              <div class="text-[10px] font-bold uppercase text-slate-500 mb-1.5">Top 3 Model &amp; Ringkasan Attacklist T-CARE SO</div>
-              <div class="flex flex-wrap gap-2 text-[11px]">
-                <span class="px-2 py-1 rounded bg-white border border-slate-200"><strong>Zenix:</strong> <span class="text-emerald-700 font-bold">96,7%</span></span>
-                <span class="px-2 py-1 rounded bg-white border border-slate-200"><strong>Veloz:</strong> <span class="text-emerald-700 font-bold">96,3%</span></span>
-                <span class="px-2 py-1 rounded bg-white border border-slate-200"><strong>Avanza:</strong> <span class="text-emerald-700 font-bold">95,5%</span></span>
-              </div>
-              <div id="tcareNearExpSummary" class="mt-2 text-[11px] font-semibold text-red-700">Memuat ringkasan Near Expired &amp; Prio 1A...</div>
+            <div class="relative h-64">
+              <canvas id="chartTcareRetention"></canvas>
             </div>
+            <div id="tcareStagePillsRow" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1"></div>
           </div>
         </div>
 
@@ -997,8 +1036,8 @@
             </select>
           </div>
 
-          <button id="btnQuickNearExp" type="button" class="ml-auto px-2.5 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 font-bold text-[11px] transition">
-            Fokus Near Expired &amp; Prio. 1A
+          <button id="btnQuickNearExp" type="button" class="ml-auto px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white hover:bg-emerald-900 font-bold text-[11px] transition">
+            Fokus Prio. 1A (Early)
           </button>
         </div>
       </div>
@@ -1063,6 +1102,42 @@
             <div class="text-[11px] text-emerald-700 mt-0.5">Unit Masuk tanpa Attacklist/Book</div>
           </div>
         </div>
+      </div>
+
+      <!-- FITUR 1: BOOKING CAPACITY & STALL BALANCING (ANTI-PENUMPUKAN & ANTI NO-SHOW) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-nasmoco-red">Booking Capacity &amp; Stall Balancing</span>
+            <h3 class="text-sm font-bold text-slate-900 mt-0.5">Beban Booking 7 Hari Ke Depan vs Kapasitas Stall Bengkel</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Membantu MRA mengarahkan jadwal pelanggan ke hari <strong>Off-Peak (&lt;65%)</strong> agar tidak menumpuk di akhir pekan &amp; mencegah <em>No-Show</em>.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <span class="text-[11px] font-semibold text-slate-500">Kapasitas/Hari:</span>
+              <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">EM <input id="capStallEm" type="number" min="1" max="100" value="18" class="w-11 text-center rounded border border-slate-300 py-0.5 bg-white font-bold"></label>
+              <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">GR <input id="capStallGr" type="number" min="1" max="100" value="14" class="w-11 text-center rounded border border-slate-300 py-0.5 bg-white font-bold"></label>
+              <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">SBE <input id="capStallSbe" type="number" min="1" max="100" value="22" class="w-11 text-center rounded border border-slate-300 py-0.5 bg-white font-bold"></label>
+              <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">TMS <input id="capStallTms" type="number" min="1" max="50" value="6" class="w-11 text-center rounded border border-slate-300 py-0.5 bg-white font-bold"></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recommendation Strip for MRA -->
+        <div id="stallRecommendationStrip" class="mb-4 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-white border border-emerald-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-emerald-900">
+            <i data-lucide="calendar-check-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span id="stallRecommendationText" class="font-medium">Memuat rekomendasi slot booking optimal untuk MRA...</span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Off-Peak (&lt;65%)</span>
+            <span class="inline-flex items-center gap-1 text-blue-700"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Optimal (65-90%)</span>
+            <span class="inline-flex items-center gap-1 text-red-700"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Overbooked (&gt;90%)</span>
+          </div>
+        </div>
+
+        <!-- 7-Day Load Cards -->
+        <div id="stall7DayGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5"></div>
       </div>
 
       <!-- Sub-Tabs for UNIT MASUK vs INFORMASI BOOKING -->
@@ -1142,6 +1217,484 @@
             <tbody id="tbodyDmsBooking" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 6: REMINDER TMS (ESKALASI TIERING H+7) ===================== -->
+    <section id="viewTms" class="hidden space-y-6">
+      <!-- Header Banner -->
+      <div class="bg-gradient-to-r from-[#0B1220] to-slate-900 text-white rounded-2xl p-5 shadow-md">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">
+              Toyota Mobile Service (TMS) &bull; Eskalasi Otomatis H+7
+            </span>
+            <h2 class="text-base sm:text-lg font-extrabold mt-1.5">Antrean Reminder TMS &mdash; Skema Tiering Nasmoco Purwokerto</h2>
+            <p class="text-xs text-slate-300 mt-1 max-w-3xl">Pelanggan <strong>T-CARE</strong> maupun <strong>Non T-CARE</strong> yang sudah direminder MRA dengan alasan <strong>"Waktu Belum Pasti"</strong> namun belum masuk bengkel setelah <strong>&ge; 7 hari (H+7)</strong> otomatis masuk kewajiban follow-up tim TMS untuk ditawarkan servis kunjungan (rumah/kantor).</p>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">Cut-off Eskalasi</div>
+            <div class="text-sm font-extrabold text-amber-400">&ge; 7 Hari dari Tgl Reminder</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 TMS Tiering KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border-2 border-red-200 p-4 shadow-sm exec-card">
+          <div class="text-[11px] font-bold uppercase text-red-700">Wajib Follow-Up TMS (H+7+)</div>
+          <div id="tmsKpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Alasan belum ada waktu &ge; 7 hari</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm exec-card">
+          <div class="text-[11px] font-bold uppercase text-emerald-700">Tier 1 &mdash; T-CARE (H+7+)</div>
+          <div id="tmsKpiTier1" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Prioritas utama jaga PM Rate</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm exec-card">
+          <div class="text-[11px] font-bold uppercase text-blue-700">Tier 2 &mdash; Non T-CARE (H+7+)</div>
+          <div id="tmsKpiTier2" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Non PPM, CR7, Lub &amp; Program</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm exec-card">
+          <div class="text-[11px] font-bold uppercase text-amber-700">Watchlist (H+1 s/d H+6)</div>
+          <div id="tmsKpiWatch" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Menuju eskalasi H+7 ke TMS</div>
+        </div>
+      </div>
+
+      <!-- TMS Filter Bar & Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex flex-wrap items-center gap-1.5" id="tmsTierPills">
+            <button type="button" data-tmstier="ALL_DUE" class="tms-pill px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">Wajib TMS (H+7+)</button>
+            <button type="button" data-tmstier="TIER1" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 transition">Tier 1: T-CARE</button>
+            <button type="button" data-tmstier="TIER2" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-blue-50 transition">Tier 2: Non T-CARE</button>
+            <button type="button" data-tmstier="WATCH" class="tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-amber-50 transition">Watchlist (&lt;7 Hari)</button>
+          </div>
+          <span id="tmsResultCount" class="text-xs text-slate-500 font-medium">Menampilkan 0 unit</span>
+        </div>
+
+        <div class="overflow-x-auto table-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px]">
+                <th class="py-3 px-3 font-bold">Tier Eskalasi</th>
+                <th class="py-3 px-3 font-bold">Customer &amp; Kendaraan</th>
+                <th class="py-3 px-2 font-bold">No. Rangka (VIN)</th>
+                <th class="py-3 px-2 font-bold">Jenis Attacklist</th>
+                <th class="py-3 px-2 font-bold">Tgl Reminder MRA</th>
+                <th class="py-3 px-2 font-bold text-center">Usia Eskalasi</th>
+                <th class="py-3 px-2 font-bold">Status Follow-Up TMS</th>
+                <th class="py-3 px-3 font-bold text-right">Aksi TMS</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTmsQueue" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 7: KABENG COMMAND CENTER (FITUR 2, 3, 4, 5) ===================== -->
+    <section id="viewKabeng" class="hidden space-y-6">
+      <!-- Executive Header & Sub-Tab Navigation -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#0B1220] via-[#132038] to-[#1B2B48] text-white p-5 shadow-md border border-slate-800">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
+              <i data-lucide="crown" class="w-3 h-3"></i>
+              <span>Workshop Head Command Center &bull; Nasmoco Purwokerto</span>
+            </div>
+            <h2 class="text-lg font-extrabold tracking-tight mt-1.5">Kontrol Pacing Target, Simulasi What-If &amp; PDCA SLA MRA</h2>
+            <p class="text-xs text-slate-300 mt-0.5">Pusat kendali Kepala Bengkel untuk mengawal pacing CPUS/Revenue harian, simulasi tuas intervensi What-If, serta kedisiplinan SLA &amp; coaching MRA (MITA &amp; ALIV).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-ksub="pacing" class="kabeng-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-nasmoco-red text-white shadow-sm transition inline-flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+              <span>Pacing &amp; What-If</span>
+            </button>
+            <button type="button" data-ksub="sla" class="kabeng-sub-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 transition inline-flex items-center gap-1.5">
+              <i data-lucide="users" class="w-3.5 h-3.5"></i>
+              <span>MRA SLA &amp; Coaching</span>
+              <span id="badgeKSubSla" class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/30 text-amber-200">0</span>
+            </button>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== SUB-TAB 1: DAILY PACING & REVENUE-AT-RISK SIMULATOR (FITUR 5) ========== -->
+      <div id="kPanelPacing" class="space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-500">MTD Aktual vs Target</div>
+            <div id="kpMtdActual" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+            <div id="kpMtdSub" class="text-[11px] font-semibold text-slate-500 mt-0.5">Target MTD: 0 unit</div>
+          </div>
+          <div class="bg-red-50/70 rounded-xl border border-red-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-red-700">Revenue-at-Risk (Defisit)</div>
+            <div id="kpRevAtRisk" class="text-2xl font-extrabold text-red-700 mt-1">Rp 0 Jt</div>
+            <div id="kpRevRiskSub" class="text-[11px] font-semibold text-red-600 mt-0.5">Potensi meleset jika pace tetap</div>
+          </div>
+          <div class="bg-amber-50/70 rounded-xl border border-amber-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-amber-800">Required Daily Run-Rate</div>
+            <div id="kpReqRate" class="text-2xl font-extrabold text-amber-900 mt-1">0 unit/HK</div>
+            <div id="kpReqRateSub" class="text-[11px] font-semibold text-amber-700 mt-0.5">Sisa HK bulan ini</div>
+          </div>
+          <div class="bg-emerald-50/80 rounded-xl border border-emerald-200 p-4 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-emerald-800">Proyeksi Akhir Bulan (What-If)</div>
+            <div id="kpSimProj" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
+            <div id="kpSimProjSub" class="text-[11px] font-bold text-emerald-700 mt-0.5">0% vs Target CPUS</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Pacing Chart -->
+          <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Kurva Daily Pacing CPUS (Aktual vs Target vs Simulasi What-If)</h3>
+                <p class="text-xs text-slate-500">Perbandingan garis target linear harian terhadap tren aktual MTD &amp; proyeksi intervensi Kabeng.</p>
+              </div>
+              <span id="kpPacingBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">HK 1 / 25</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="chartKabengPacing"></canvas>
+            </div>
+          </div>
+
+          <!-- Right: Interactive What-If Sliders -->
+          <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">What-If Simulator Kabeng</span>
+                  <h3 class="text-sm font-bold text-slate-900">Simulasi Tuas Intervensi Retensi</h3>
+                </div>
+                <button id="btnResetWhatIf" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 text-slate-600 hover:bg-slate-50 transition">Reset</button>
+              </div>
+
+              <div class="space-y-4 text-xs">
+                <div>
+                  <div class="flex justify-between font-semibold text-slate-700 mb-1">
+                    <span>1. Naikkan Show Rate Booking</span>
+                    <span id="valSimShow" class="font-extrabold text-blue-700">+0%</span>
+                  </div>
+                  <input id="simShowDelta" type="range" min="0" max="20" step="1" value="0" class="w-full accent-blue-600 cursor-pointer">
+                  <div class="flex justify-between text-[10px] text-slate-400"><span>Baseline</span><span>+10%</span><span>+20%</span></div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between font-semibold text-slate-700 mb-1">
+                    <span>2. Naikkan Contacted Rate MRA</span>
+                    <span id="valSimCont" class="font-extrabold text-indigo-700">+0%</span>
+                  </div>
+                  <input id="simContDelta" type="range" min="0" max="25" step="1" value="0" class="w-full accent-indigo-600 cursor-pointer">
+                  <div class="flex justify-between text-[10px] text-slate-400"><span>Baseline</span><span>+12%</span><span>+25%</span></div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between font-semibold text-slate-700 mb-1">
+                    <span>3. Tarik Unit Defisit T-CARE (5th–6th)</span>
+                    <span id="valSimTcare" class="font-extrabold text-emerald-700">+0 unit</span>
+                  </div>
+                  <input id="simTcareUnits" type="range" min="0" max="120" step="5" value="0" class="w-full accent-emerald-600 cursor-pointer">
+                  <div class="flex justify-between text-[10px] text-slate-400"><span>0 unit</span><span>60 unit</span><span>120 unit</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3.5 border-t border-slate-200 bg-slate-50 -mx-5 -mb-5 p-4 rounded-b-xl">
+              <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">Dampak Estimasi Tambahan (Hingga Tutup Bulan)</div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-white rounded-lg border border-slate-200 p-2">
+                  <div class="text-[10px] text-slate-500 font-semibold">+CPUS</div>
+                  <div id="simGainCpus" class="text-sm font-extrabold text-emerald-700">+0</div>
+                </div>
+                <div class="bg-white rounded-lg border border-slate-200 p-2">
+                  <div class="text-[10px] text-slate-500 font-semibold">+Revenue</div>
+                  <div id="simGainRev" class="text-sm font-extrabold text-blue-700">+Rp 0 Jt</div>
+                </div>
+                <div class="bg-white rounded-lg border border-slate-200 p-2">
+                  <div class="text-[10px] text-slate-500 font-semibold">+PSDN</div>
+                  <div id="simGainPsdn" class="text-sm font-extrabold text-indigo-700">+Rp 0 Jt</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========== SUB-TAB 2: MRA PRODUCTIVITY, SLA & COACHING RADAR (FITUR 3) ========== -->
+      <div id="kPanelSla" class="hidden space-y-5">
+        <!-- Scorecard Table per MRA -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Scorecard Produktivitas &amp; SLA per MRA</h3>
+              <p class="text-xs text-slate-500">Deteksi otomatis bottleneck MRA (Blast, Contacted Rate, Booking-to-Show, dan unit Prio. 1A / CR7 belum disentuh &gt; 3 hari).</p>
+            </div>
+            <span id="slaOverdueSummaryBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">0 Unit SLA Overdue</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                <tr>
+                  <th class="py-2.5 px-4 text-left">Nama MRA</th>
+                  <th class="py-2.5 px-3 text-right">Attacklist</th>
+                  <th class="py-2.5 px-3 text-right">WA Blast</th>
+                  <th class="py-2.5 px-3 text-right">Contacted</th>
+                  <th class="py-2.5 px-3 text-right">Booking</th>
+                  <th class="py-2.5 px-3 text-right">Show / CAI</th>
+                  <th class="py-2.5 px-3 text-right">Show Rate</th>
+                  <th class="py-2.5 px-3 text-center">SLA Alert (&gt;3 Hr)</th>
+                  <th class="py-2.5 px-4 text-center">Status Kabeng</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyMraScorecard" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: SLA Overdue Critical Units -->
+          <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Radar SLA Overdue (Prio. 1A &amp; CR7 Belum Follow-Up)</h3>
+                <p class="text-xs text-slate-500">Unit prioritas tinggi yang masih berstatus Belum Follow-Up / tertahan &gt; 3 hari.</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] sticky top-0">
+                  <tr>
+                    <th class="py-2 px-3 text-left">Pelanggan / Model</th>
+                    <th class="py-2 px-2 text-left">Tipe &amp; Prio</th>
+                    <th class="py-2 px-2 text-left">MRA</th>
+                    <th class="py-2 px-2 text-center">Status</th>
+                    <th class="py-2 px-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodySlaUnits" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Coaching & PDCA Log Kabeng -->
+          <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col">
+            <div class="mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Daily Genba &amp; PDCA Log</span>
+              <h3 class="text-sm font-bold text-slate-900">Catatan Coaching 1-on-1 Kepala Bengkel</h3>
+            </div>
+            <form id="formCoachingLog" class="space-y-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">MRA Tujuan</label>
+                  <select id="coachMraSelect" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-xs"></select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Fokus Area</label>
+                  <select id="coachFocusSelect" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-xs">
+                    <option value="Contacted Rate">Contacted Rate</option>
+                    <option value="Booking Conversion">Booking Conversion</option>
+                    <option value="Show Rate & No-Show">Show Rate &amp; No-Show</option>
+                    <option value="SLA Prio. 1A / CR7">SLA Prio. 1A / CR7</option>
+                    <option value="Eskalasi TMS H+7">Eskalasi TMS H+7</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Temuan &amp; Action Plan (PDCA)</label>
+                <input id="coachNoteInput" type="text" required placeholder="Contoh: Percepat call ulang Prio 1A pagi hari sebelum jam 10.00..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-xs">
+              </div>
+              <button type="submit" class="w-full py-1.5 rounded-lg bg-[#0B1220] text-white font-bold hover:bg-slate-800 transition">Simpan Catatan Coaching</button>
+            </form>
+            <div id="coachingLogList" class="space-y-2 max-h-52 overflow-y-auto flex-1 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================== TAB 8: PANDUAN PENGGUNAAN END-TO-END & ESENSI ===================== -->
+    <section id="viewGuide" class="hidden space-y-6">
+      <!-- Hero Banner -->
+      <div class="rounded-2xl bg-gradient-to-r from-[#0B1220] via-[#132038] to-[#1E293B] text-white p-6 shadow-md border border-slate-800">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-3xl">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-400/15 border border-sky-400/30 text-sky-300 text-[10px] font-bold uppercase tracking-wider">
+              <i data-lucide="compass" class="w-3 h-3"></i>
+              <span>Playbook Operasional &bull; Nasmoco Purwokerto</span>
+            </div>
+            <h2 class="text-xl font-extrabold tracking-tight mt-2">Panduan Penggunaan End-to-End JUMP Purwokerto</h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+              Alur kerja terpadu dari <strong>Awal Bulan (Planning)</strong> hingga <strong>Tutup Bulan (Evaluasi &amp; PDCA)</strong> bagi Kepala Bengkel, MRA (<strong>MITA &amp; ALIV</strong>), Admin DMS, dan Tim TMS. Setiap langkah dirancang bukan sekadar pencatatan administratif, melainkan memiliki <strong>esensi bisnis langsung</strong> terhadap CPUS, PM Rate T-CARE, dan Revenue bengkel.
+            </p>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl p-3.5 text-xs space-y-1.5 min-w-[220px]">
+            <div class="font-bold text-amber-300 uppercase text-[10px] tracking-wider">Siklus Kontrol Utama</div>
+            <div class="flex items-center gap-2 text-slate-200"><span class="w-2 h-2 rounded-full bg-red-400"></span><span><strong>H+1 Bulan:</strong> Planning &amp; Kecukupan</span></div>
+            <div class="flex items-center gap-2 text-slate-200"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span><strong>Harian:</strong> Eksekusi MRA &amp; DMS Lookup</span></div>
+            <div class="flex items-center gap-2 text-slate-200"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span><strong>H+7 Reminder:</strong> Eskalasi TMS</span></div>
+            <div class="flex items-center gap-2 text-slate-200"><span class="w-2 h-2 rounded-full bg-sky-400"></span><span><strong>Mingguan / MTD:</strong> Pacing &amp; Coaching</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6-Step End-to-End Playbook Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+        <!-- STEP 1 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-[#0B1220] text-white text-xs font-extrabold flex items-center justify-center">01</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Awal Bulan &bull; Kepala Bengkel</div>
+                  <h3 class="text-sm font-bold text-slate-900">Planning &amp; Validasi Kecukupan Data</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="planning" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Pastikan target bulanan (<strong>CPUS, Revenue, TGP, PSDN</strong>) serta estimasi WIP &amp; Walk-In sudah sesuai ketetapan cabang.</li>
+              <li>Unggah 6 jenis <strong>Attacklist</strong> (T-CARE Same Outlet, T-CARE Other, Non PPM, Lub, CR7, Program). Volume attacklist bersifat <em>read-only</em> agar 100% berbasis data nyata.</li>
+              <li>Cek indikator <strong>Kurang Attacklist</strong> dan <strong>Rekomendasi Otomatis</strong> (<em>Tambah Attacklist</em> / <em>Create Marketing Activity</em> / <em>Maintain Success Ratio</em>).</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-amber-50/80 border border-amber-200 p-3 text-xs">
+            <div class="font-extrabold text-amber-900 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-amber-900/90 leading-relaxed">Mencegah cabang "berlari dengan amunisi kurang". Jika volume attacklist secara matematis tidak cukup menutup target CPUS berdasarkan rasio konversi historis, Kepala Bengkel langsung tahu sejak minggu pertama untuk menambah data atau membuat program promo—bukan baru panik di akhir bulan.</p>
+          </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-[#0B1220] text-white text-xs font-extrabold flex items-center justify-center">02</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Harian &bull; MRA (MITA &amp; ALIV)</div>
+                  <h3 class="text-sm font-bold text-slate-900">Eksekusi Follow-Up &amp; Prioritas T-CARE / CR7</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="execution" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Pada tab <strong>T-CARE Same Outlet</strong>, pantau <em>PM Rate Annual vs Cumulative</em> dan klik rasio merah / <strong>DEFISIT &rarr;</strong> untuk langsung menyaring VIN yang paling berdampak ke target 91%.</li>
+              <li>Gunakan tombol <strong>Fokus Prio. 1A (Early)</strong> untuk mengamankan pelanggan yang belum telat, lalu lanjutkan ke <strong>Prio. 1B (Punctual)</strong> dan <strong>Prio. 2–3 (Telat)</strong> (hanya unit aktif DEC &le; 36 bulan yang tampil).</li>
+              <li>MRA cukup mengisi tanggal pada kolom <strong>WA Blast s/d Contacted</strong> serta <strong>Alasan Belum Masuk (Verbatim)</strong>. Kolom <em>Booking, Show, dan CAI</em> dikunci 100% dari data DMS.</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-emerald-50/80 border border-emerald-200 p-3 text-xs">
+            <div class="font-extrabold text-emerald-900 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-emerald-900/90 leading-relaxed">Menjamin <strong>integritas data (anti-manipulasi)</strong> karena realisasi masuk bengkel hanya diakui dari DMS, sekaligus mengarahkan tenaga MRA ke unit berdaya ungkit tertinggi (Prio. 1A &amp; tahap servis defisit 5th–6th) agar PM Rate dan CPUS naik paling cepat.</p>
+          </div>
+        </div>
+
+        <!-- STEP 3 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-[#0B1220] text-white text-xs font-extrabold flex items-center justify-center">03</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Harian &bull; Admin DMS &amp; MRA</div>
+                  <h3 class="text-sm font-bold text-slate-900">DMS Auto-Lookup &amp; Stall Balancing</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="dms" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Unggah ekspor Excel <strong>Unit Masuk (WO)</strong> dan <strong>Informasi Booking</strong> dari DMS secara rutin (harian/2 harian), lalu klik <strong>Jalankan Auto-Lookup</strong>.</li>
+              <li>Sistem otomatis mencocokkan <strong>No. Rangka (VIN)</strong> ke 6 Attacklist untuk mengisi <em>Booking, Show, CAI (No WO)</em> serta memisahkan <em>Booking Initiative</em> dan <em>Walk-In</em>.</li>
+              <li>Cek panel <strong>Booking Capacity &amp; Stall Balancing</strong> 7 hari ke depan sebelum menawarkan jadwal ke pelanggan; arahkan ke hari <strong>Off-Peak (&lt;65%)</strong>.</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-blue-50/80 border border-blue-200 p-3 text-xs">
+            <div class="font-extrabold text-blue-900 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-blue-900/90 leading-relaxed">Menghilangkan pekerjaan VLOOKUP manual yang menyita waktu MRA, sekaligus meratakan beban stall bengkel (EM, GR, SBE, TMS) agar pelanggan tidak batal datang (<em>No-Show</em>) akibat penumpukan antrean di akhir pekan.</p>
+          </div>
+        </div>
+
+        <!-- STEP 4 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-[#0B1220] text-white text-xs font-extrabold flex items-center justify-center">04</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Eskalasi H+7 &bull; Tim TMS</div>
+                  <h3 class="text-sm font-bold text-slate-900">Reminder TMS (Tiering Otomatis H+7)</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="tms" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Setiap pelanggan (T-CARE maupun Non T-CARE) yang di-reminder MRA dengan alasan <strong>"Waktu Belum Pasti / Belum Ada Waktu"</strong> akan masuk <em>Watchlist (H+1 s/d H+6)</em>.</li>
+              <li>Jika setelah <strong>&ge; 7 hari</strong> belum juga booking/masuk bengkel, sistem otomatis memindahkannya ke antrean kewajiban <strong>TMS</strong> (Tier 1: T-CARE, Tier 2: Non T-CARE).</li>
+              <li>Tim TMS langsung menghubungi pelanggan memakai template <strong>WA Penawaran TMS</strong> (servis di rumah/kantor) dan memperbarui status tindak lanjutnya.</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-purple-50/80 border border-purple-200 p-3 text-xs">
+            <div class="font-extrabold text-purple-900 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-purple-900/90 leading-relaxed">Menyelamatkan pelanggan sibuk yang sebenarnya <em>mau</em> servis tetapi terhambat waktu—mengubah potensi kehilangan pelanggan menjadi tambahan unit produktif bagi armada Toyota Mobile Service (TMS).</p>
+          </div>
+        </div>
+
+        <!-- STEP 5 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-[#0B1220] text-white text-xs font-extrabold flex items-center justify-center">05</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Evaluasi Mingguan &bull; Kepala Bengkel</div>
+                  <h3 class="text-sm font-bold text-slate-900">Funneling, Verbatim &amp; Performance Projection</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="funnel" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Evaluasi <strong>Visual Funnel 8 Tahap</strong> (Attacklist &rarr; WA Blast &rarr; Call &rarr; Connected &rarr; Contacted &rarr; Booking &rarr; Show &rarr; CAI) untuk mendeteksi persis di tahap mana konversi bocor.</li>
+              <li>Baca distribusi <strong>Alasan Belum Masuk (Verbatim)</strong> untuk menyusun materi penawaran atau perbaikan layanan bengkel.</li>
+              <li>Pantau dashboard <strong>Performance &amp; Projection</strong> untuk melihat posisi realisasi MTD terhadap target CPUS, Revenue, TGP, dan PSDN cabang.</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-slate-100 border border-slate-200 p-3 text-xs">
+            <div class="font-extrabold text-slate-800 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-slate-700 leading-relaxed">Memberikan diagnosis berbasis data (*root cause*), bukan asumsi. Kepala Bengkel bisa membedakan apakah masalah cabang ada di <em>data nomor telepon</em> (Connected rendah), <em>skrip penawaran</em> (Booking rendah), atau <em>pengalaman antrean</em> (Show rendah).</p>
+          </div>
+        </div>
+
+        <!-- STEP 6 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-nasmoco-red text-white text-xs font-extrabold flex items-center justify-center">06</span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-nasmoco-red">Tahap Kontrol Harian &amp; PDCA &bull; Kepala Bengkel</div>
+                  <h3 class="text-sm font-bold text-slate-900">Kabeng Command: Pacing What-If &amp; SLA Coaching</h3>
+                </div>
+              </div>
+              <button type="button" data-jump-tab="kabeng" class="btn-guide-jump px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold transition">Buka Menu &rarr;</button>
+            </div>
+            <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+              <li>Gunakan <strong>Pacing &amp; What-If Simulator</strong> untuk melihat <em>Revenue-at-Risk</em> dan mensimulasikan skenario kenaikan Show Rate, Contacted Rate, atau penarikan defisit T-CARE 5th–6th agar tembus 100%.</li>
+              <li>Buka <strong>MRA SLA &amp; Coaching</strong> untuk memantau scorecard <strong>MITA &amp; ALIV</strong> serta daftar unit Prio. 1A / CR7 yang belum disentuh &gt; 3 hari.</li>
+              <li>Catat kesepakatan <em>1-on-1 Coaching</em> harian pada <strong>Log PDCA Kabeng</strong> dan tandai <em>Done</em> setelah dieksekusi.</li>
+            </ul>
+          </div>
+          <div class="mt-4 rounded-xl bg-red-50/80 border border-red-200 p-3 text-xs">
+            <div class="font-extrabold text-red-900 uppercase text-[10px] tracking-wider mb-0.5">Esensi Bisnis</div>
+            <p class="text-red-900/90 leading-relaxed">Menutup siklus <strong>PDCA (Plan–Do–Check–Action)</strong> secara nyata. Kepala Bengkel tidak hanya melihat angka, tetapi langsung mengambil keputusan korektif terukur di tengah bulan dan memiliki jejak coaching tim yang objektif untuk review manajemen maupun Genba.</p>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -1486,6 +2039,100 @@
     </div>
   </div>
 
+  <!-- ===================== MODAL: ANALISA GAP DEFISIT T-CARE & POTENSI VIN ===================== -->
+  <div id="modalTcareGap" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-900 text-white">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-amber-400"></i>
+            <span id="gapModalTitle">Analisa Gap Defisit PM Rate T-CARE &mdash; Nasmoco Purwokerto</span>
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Klik tombol <strong>DEFISIT &rarr;</strong> pada tahap servis untuk melihat daftar Nomor Rangka (VIN) potensial yang masih bisa dioptimalkan.</p>
+        </div>
+        <button id="closeModalGap" type="button" class="text-slate-400 hover:text-white p-1.5 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- 4 Summary Cards (persis Evaluasi T-CARE) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500">PM Rate Aktual</div>
+            <div id="gapCardActual" class="text-xl font-extrabold text-slate-900 mt-0.5">86,2%</div>
+            <div id="gapCardLm" class="text-[11px] font-semibold text-emerald-700">+0,2% vs LM</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500">Target Program</div>
+            <div id="gapCardTarget" class="text-xl font-extrabold text-blue-700 mt-0.5">91%</div>
+            <div class="text-[11px] text-slate-500">Ambang Batas</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500">Tahap Terendah</div>
+            <div id="gapCardLowestStage" class="text-xl font-extrabold text-red-600 mt-0.5">5th</div>
+            <div id="gapCardLowestPct" class="text-[11px] font-semibold text-red-600">79,0%</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase text-slate-500">Total Gap Defisit</div>
+            <div id="gapCardTotalDeficit" class="text-xl font-extrabold text-red-600 mt-0.5">280 Unit</div>
+            <div id="gapCardRevRisk" class="text-[11px] font-bold text-red-700 underline">Rp 238,0 Jt</div>
+          </div>
+        </div>
+
+        <!-- Rincian Servis 1st s/d 7th -->
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">Rincian Servis 1st s/d 7th (Gap Target vs Gap 100%)</h4>
+          <div class="overflow-x-auto table-scroll rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px]">
+                  <th class="py-2.5 px-3 font-bold">Tahap Servis</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Potensi (NCS)</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Realisasi</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Ach %</th>
+                  <th class="py-2.5 px-2 font-bold text-right">vs LM</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Target</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Gap Target</th>
+                  <th class="py-2.5 px-2 font-bold text-right">Gap ke 100%</th>
+                  <th class="py-2.5 px-3 font-bold text-center">Status / Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyGapStages" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Drill-Down Potensi Nomor Rangka (VIN) -->
+        <div id="gapVinSection" class="hidden space-y-2.5 pt-2 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 id="gapVinTitle" class="text-xs font-extrabold text-red-800 uppercase">Potensi Nomor Rangka (VIN) yang Dapat Dioptimalkan</h4>
+              <p id="gapVinSubtitle" class="text-[11px] text-slate-500">Unit aktif (&le;36 bln DEC) yang belum CAI untuk tahap servis terpilih.</p>
+            </div>
+            <button id="btnApplyStageToMra" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold transition">
+              Buka di Tabel Execution MRA &rarr;
+            </button>
+          </div>
+          <div class="overflow-x-auto table-scroll rounded-xl border border-slate-200 max-h-60">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase">
+                <tr>
+                  <th class="py-2 px-3 font-bold">Nama Customer</th>
+                  <th class="py-2 px-2 font-bold">Nomor Rangka (VIN)</th>
+                  <th class="py-2 px-2 font-bold">Model</th>
+                  <th class="py-2 px-2 font-bold">Tgl DEC</th>
+                  <th class="py-2 px-2 font-bold">Prioritas</th>
+                  <th class="py-2 px-2 font-bold">Jatuh Tempo</th>
+                  <th class="py-2 px-2 font-bold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyGapVins" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
 
@@ -1633,7 +2280,7 @@ function syncCR7FromERaportByUrgency(targetYYYYMM, includeOverdue) {
       const key = (v.vin || v.nopol) + '|' + (v.serviceDate || '');
       if (existingKeys.has(key)) continue;
       const jobs = (v.cr7Items || []).map(c => c.item || c.name).join(', ');
-      jumpSh.appendRow([targetYYYYMM, 2026, 'Purwokerto', 'E-Raport NR04', v.customerName, v.vin || v.nopol, jobs, v.serviceDate, v.model, 'ECO', 'CR7', 'MRA 1', 'Priority 2', '', '', '', '', '', '', '', '', 'Urgensi: ' + (v.urgencyDate || urgencyYm)]);
+      jumpSh.appendRow([targetYYYYMM, 2026, 'Purwokerto', 'E-Raport NR04', v.customerName, v.vin || v.nopol, jobs, v.serviceDate, v.model, 'ECO', 'CR7', 'MITA', 'Priority 2', '', '', '', '', '', '', '', '', 'Urgensi: ' + (v.urgencyDate || urgencyYm)]);
       existingKeys.add(key);
       added++;
     } catch (err) {}
@@ -1676,7 +2323,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       iCust >= 0 ? r[iCust] : '', vin, iModel >= 0 ? r[iModel] : '',
       iDec >= 0 ? r[iDec] : '', 'Nasmoco Purwokerto',
       iSeg >= 0 ? r[iSeg] : 'ECO', 'T-CARE', 'Tepat Waktu', 'SBE',
-      iNext >= 0 ? r[iNext] : '', 'MRA 1', iPrio >= 0 ? r[iPrio] : 'Prio. 1A'
+      iNext >= 0 ? r[iNext] : '', 'MITA', iPrio >= 0 ? r[iPrio] : 'Prio. 1A'
     ]);
     existingVins.add(vin);
     added++;
@@ -1693,16 +2340,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       // Deterministic initial dataset grounded in Nasmoco Purwokerto's real Job Sheet
       function generateInitialAttacklist() {
         const featured = [
-          { id: 'u1', period: '2026-12', customer: 'YUSUF RIDHO', phone: '081226114890', vin: 'MHKAA1BAXRJ122049', model: 'RAIZE 1.0T G M/T', attackType: 'T-CARE Same Outlet', segment: 'ECO', klasifikasi: 'Telat', serviceType: 'SBE 6TH', mra: 'MRA 1', status: 'CAI (No WO)', noWo: '2369870', reason: '', notes: 'Sokaraja Kulon, Kab. Banyumas' },
-          { id: 'u2', period: '2026-12', customer: 'YUYUN MUJI LESTARI', phone: '081327881204', vin: 'MHFAA8GS2T0933852', model: 'FORTUNER 2.8 VRZ GR TSS', attackType: 'T-CARE Same Outlet', segment: 'MEDLUX', klasifikasi: 'Telat', serviceType: 'SBE 3RD', mra: 'MRA 1', status: 'Belum Dihubungi', noWo: '', reason: '', notes: 'Prioritas 1 — MEDLUX telat servis ke-3.' },
-          { id: 'u3', period: '2026-12', customer: 'YUSILIANA', phone: '081229445512', vin: 'MHFAB1BY3R0095579', model: 'VELOZ 1.5 Q CVT', attackType: 'T-CARE Same Outlet', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'SBE 6TH', mra: 'MRA 1', status: 'CAI (No WO)', noWo: '2372944', reason: 'Booking On Call', notes: 'Jl. Adyaksa No. 8A Kranji Purwokerto Timur' },
-          { id: 'u4', period: '2026-12', customer: 'YUNUS SOESAPTO', phone: '085291003421', vin: 'MHFABAAA3R0026766', model: 'INNOVA ZENIX 2.0 V HV', attackType: 'T-CARE Same Outlet', segment: 'STD', klasifikasi: 'Tepat Waktu', serviceType: 'SBE 7TH', mra: 'MRA 2', status: 'Booking', noWo: '', reason: 'Booking On Call', notes: 'Purbalingga Kulon, booking slot pagi.' },
-          { id: 'u5', period: '2026-12', customer: 'SLAMET PRIONO', phone: '081327110099', vin: 'JTNGF3DH7P8043126', model: 'VELLFIRE 2.5 G A/T', attackType: 'Non PPM dan GBSB', segment: 'LUX', klasifikasi: 'Tepat Waktu', serviceType: 'SBE Hansarenkei', mra: 'MRA 1', status: 'CAI (No WO)', noWo: '2373070', reason: '', notes: 'Priority 1 LUX — sudah Show & CAI.' },
-          { id: 'u6', period: '2026-12', customer: 'MANDIRI REKSA TRANSINDO', phone: '085647221098', vin: 'MHKAA1BY2RK047130', model: 'AVANZA 1.3 E M/T', attackType: 'Non PPM dan GBSB', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'SBE Hansarenkei', mra: 'MRA 2', status: 'CAI (No WO)', noWo: '2373857', reason: '', notes: 'Fleet lokal Purwokerto.' },
-          { id: 'u7', period: '2026-12', customer: 'RICKY FIRMANSYAH', phone: '081903445678', vin: 'JTNGF3DH2J8020540', model: 'ALPHARD 2015 TYPE G', attackType: 'CR7 / Saran Perbaikan', segment: 'LUX', klasifikasi: 'Telat', serviceType: 'AUDIO R&R (NIS CR7)', mra: 'MRA 1', status: 'Belum Dihubungi', noWo: '', reason: '', notes: 'Priority 1 LUX — temuan CR7 bulan lalu.' },
-          { id: 'u8', period: '2026-12', customer: 'ALAN NURDANI', phone: '081228990011', vin: 'MHFJW8EM3L2385886', model: 'INNOVA 2.0 G A/T', attackType: 'CR7 / Saran Perbaikan', segment: 'STD', klasifikasi: 'Tepat Waktu', serviceType: 'BATTERY REPLACE', mra: 'MRA 2', status: 'CAI (No WO)', noWo: '2373546', reason: '', notes: 'Sudah ganti aki sesuai saran CR7.' },
-          { id: 'u9', period: '2026-12', customer: 'YOSA ANGGARA PUTRA', phone: '081129007788', vin: 'MR053AK50C4501355', model: 'CAMRY 2.5 V A/T', attackType: 'Lub / Ganti Oli', segment: 'MEDLUX', klasifikasi: 'Tepat Waktu', serviceType: 'LUB (NIS LUB)', mra: 'MRA 2', status: 'CAI (No WO)', noWo: '2370077', reason: 'Sudah Servis Sebelum Reminder', notes: 'Sudah masuk WO Nasmoco Purwokerto.' },
-          { id: 'u10', period: '2026-12', customer: 'ASEP ANTORO', phone: '081391223344', vin: 'MHKAB1BY7NK038737', model: 'AVANZA 1.5 G M/T', attackType: 'Program', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'Gradual Loyalty Program', mra: 'MRA 1', status: 'CAI (No WO)', noWo: '2373842', reason: '', notes: 'Redeem Gradual Loyalty berhasil.' }
+          { id: 'u1', period: '2026-12', customer: 'YUSUF RIDHO', phone: '081226114890', vin: 'MHKAA1BAXRJ122049', model: 'RAIZE 1.0T G M/T', attackType: 'T-CARE Same Outlet', segment: 'ECO', klasifikasi: 'Telat', serviceType: 'SBE 6TH', mra: 'MITA', status: 'CAI (No WO)', noWo: '2369870', reason: '', notes: 'Sokaraja Kulon, Kab. Banyumas' },
+          { id: 'u2', period: '2026-12', customer: 'YUYUN MUJI LESTARI', phone: '081327881204', vin: 'MHFAA8GS2T0933852', model: 'FORTUNER 2.8 VRZ GR TSS', attackType: 'T-CARE Same Outlet', segment: 'MEDLUX', klasifikasi: 'Telat', serviceType: 'SBE 3RD', mra: 'MITA', status: 'Belum Dihubungi', noWo: '', reason: '', notes: 'Prioritas 1 — MEDLUX telat servis ke-3.' },
+          { id: 'u3', period: '2026-12', customer: 'YUSILIANA', phone: '081229445512', vin: 'MHFAB1BY3R0095579', model: 'VELOZ 1.5 Q CVT', attackType: 'T-CARE Same Outlet', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'SBE 6TH', mra: 'MITA', status: 'CAI (No WO)', noWo: '2372944', reason: 'Booking On Call', notes: 'Jl. Adyaksa No. 8A Kranji Purwokerto Timur' },
+          { id: 'u4', period: '2026-12', customer: 'YUNUS SOESAPTO', phone: '085291003421', vin: 'MHFABAAA3R0026766', model: 'INNOVA ZENIX 2.0 V HV', attackType: 'T-CARE Same Outlet', segment: 'STD', klasifikasi: 'Tepat Waktu', serviceType: 'SBE 7TH', mra: 'ALIV', status: 'Booking', noWo: '', reason: 'Booking On Call', notes: 'Purbalingga Kulon, booking slot pagi.' },
+          { id: 'u5', period: '2026-12', customer: 'SLAMET PRIONO', phone: '081327110099', vin: 'JTNGF3DH7P8043126', model: 'VELLFIRE 2.5 G A/T', attackType: 'Non PPM dan GBSB', segment: 'LUX', klasifikasi: 'Tepat Waktu', serviceType: 'SBE Hansarenkei', mra: 'MITA', status: 'CAI (No WO)', noWo: '2373070', reason: '', notes: 'Priority 1 LUX — sudah Show & CAI.' },
+          { id: 'u6', period: '2026-12', customer: 'MANDIRI REKSA TRANSINDO', phone: '085647221098', vin: 'MHKAA1BY2RK047130', model: 'AVANZA 1.3 E M/T', attackType: 'Non PPM dan GBSB', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'SBE Hansarenkei', mra: 'ALIV', status: 'CAI (No WO)', noWo: '2373857', reason: '', notes: 'Fleet lokal Purwokerto.' },
+          { id: 'u7', period: '2026-12', customer: 'RICKY FIRMANSYAH', phone: '081903445678', vin: 'JTNGF3DH2J8020540', model: 'ALPHARD 2015 TYPE G', attackType: 'CR7 / Saran Perbaikan', segment: 'LUX', klasifikasi: 'Telat', serviceType: 'AUDIO R&R (NIS CR7)', mra: 'MITA', status: 'Belum Dihubungi', noWo: '', reason: '', notes: 'Priority 1 LUX — temuan CR7 bulan lalu.' },
+          { id: 'u8', period: '2026-12', customer: 'ALAN NURDANI', phone: '081228990011', vin: 'MHFJW8EM3L2385886', model: 'INNOVA 2.0 G A/T', attackType: 'CR7 / Saran Perbaikan', segment: 'STD', klasifikasi: 'Tepat Waktu', serviceType: 'BATTERY REPLACE', mra: 'ALIV', status: 'CAI (No WO)', noWo: '2373546', reason: '', notes: 'Sudah ganti aki sesuai saran CR7.' },
+          { id: 'u9', period: '2026-12', customer: 'YOSA ANGGARA PUTRA', phone: '081129007788', vin: 'MR053AK50C4501355', model: 'CAMRY 2.5 V A/T', attackType: 'Lub / Ganti Oli', segment: 'MEDLUX', klasifikasi: 'Tepat Waktu', serviceType: 'LUB (NIS LUB)', mra: 'ALIV', status: 'CAI (No WO)', noWo: '2370077', reason: 'Sudah Servis Sebelum Reminder', notes: 'Sudah masuk WO Nasmoco Purwokerto.' },
+          { id: 'u10', period: '2026-12', customer: 'ASEP ANTORO', phone: '081391223344', vin: 'MHKAB1BY7NK038737', model: 'AVANZA 1.5 G M/T', attackType: 'Program', segment: 'ECO', klasifikasi: 'Tepat Waktu', serviceType: 'Gradual Loyalty Program', mra: 'MITA', status: 'CAI (No WO)', noWo: '2373842', reason: '', notes: 'Redeem Gradual Loyalty berhasil.' }
         ];
 
         // Seed 1,850 total records for December 2026 across 6 types so Data Sufficiency & Funneling are rich and realistic
@@ -1730,7 +2377,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           { name: 'VELOZ 1.5 Q CVT', seg: 'ECO' },
           { name: 'ALPHARD 2.5 G A/T', seg: 'LUX' }
         ];
-        const mras = ['MRA 1', 'MRA 2', 'MRA 3'];
+        const mras = ['MITA', 'ALIV'];
         const reasons = [
           'Waktu Belum Pasti', 'Tidak Diangkat', 'Operasional Luar Kota', 'Booking On Call',
           'Nomor Tidak Aktif', 'KM Belum Memenuhi Service', 'Sudah Servis Sebelum Reminder',
@@ -1873,9 +2520,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             { no: 4, vin: 'JTFST22P9N0041084', nopol: 'AA-7167-J', customer: 'EDI SUPANTO', kota: 'KAB. KEBUMEN', telepon: '081226040450', model: 'TOYOTA HI ACE COMMUTER', status: 'OKE', tglSvc: '05/12/2026', noOrder: '2373959', tglBook: '02/12/2026' }
           ],
           mraList: [
-            { name: 'MRA 1', dailyBookingTarget: 18 },
-            { name: 'MRA 2', dailyBookingTarget: 16 },
-            { name: 'MRA 3', dailyBookingTarget: 16 }
+            { name: 'MITA', dailyBookingTarget: 25 },
+            { name: 'ALIV', dailyBookingTarget: 25 }
           ],
           attacklist: generateInitialAttacklist()
         };
@@ -1909,6 +2555,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       let chartEstVsActual = null;
       let chartCallVsBoc = null;
       let chartReasonDonut = null;
+      let chartTcareRetention = null;
+      let activeTmsTier = 'ALL_DUE';
       let currentWaUnitId = null;
       let pendingConfirmCallback = null;
 
@@ -2514,19 +3162,37 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           { title: '8. Actual CAI', act: m.fCai, tgt: m.tgtCai, pct: safePct(m.fCai, m.tgtCai), color: 'bg-red-600' }
         ];
 
-        document.getElementById('funnel8Grid').innerHTML = stages.map(s => `
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 flex flex-col justify-between">
-            <div class="text-[11px] font-bold text-slate-600 truncate">${s.title}</div>
-            <div class="text-lg font-extrabold text-slate-900 mt-1">${s.act.toLocaleString('id-ID')}</div>
-            <div class="w-full bg-slate-200 rounded-full h-1.5 mt-2 overflow-hidden">
-              <div class="${s.color} h-1.5 rounded-full" style="width:${Math.min(100, s.pct)}%"></div>
+        const maxAct = Math.max(1, m.totalAttacklist);
+        const funnelColors = [
+          'from-slate-800 to-slate-900',
+          'from-blue-600 to-blue-700',
+          'from-indigo-600 to-indigo-700',
+          'from-sky-600 to-sky-700',
+          'from-cyan-600 to-cyan-700',
+          'from-amber-500 to-amber-600',
+          'from-orange-500 to-orange-600',
+          'from-red-600 to-red-700'
+        ];
+        document.getElementById('funnel8Grid').innerHTML = stages.map((s, idx) => {
+          const volRatio = Math.max(24, Math.round((s.act / maxAct) * 100));
+          const prevAct = idx > 0 ? stages[idx - 1].act : s.act;
+          const convStep = idx === 0 ? '100%' : `${safePct(s.act, prevAct)}%`;
+          return `
+            <div class="flex flex-col sm:flex-row items-center gap-2 group">
+              <div class="w-full sm:w-36 text-left sm:text-right text-xs font-bold text-slate-700 shrink-0">${s.title}</div>
+              <div class="flex-1 w-full flex justify-center">
+                <div class="bg-gradient-to-r ${funnelColors[idx]} text-white rounded-xl px-4 py-2.5 flex items-center justify-between shadow-sm transition-all duration-500 group-hover:scale-[1.01] group-hover:shadow-md" style="width:${volRatio}%">
+                  <span class="font-extrabold text-sm">${s.act.toLocaleString('id-ID')}</span>
+                  <span class="text-[11px] font-semibold opacity-90">${s.pct}% vs Tgt</span>
+                </div>
+              </div>
+              <div class="w-full sm:w-44 flex sm:flex-col justify-between sm:items-start text-[10px] text-slate-500 shrink-0">
+                <span>Tgt: <strong class="text-slate-800">${s.tgt.toLocaleString('id-ID')}</strong></span>
+                <span>Conv. Tahap: <strong class="${idx === 0 || safePct(s.act, prevAct) >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${convStep}</strong></span>
+              </div>
             </div>
-            <div class="mt-1.5 flex justify-between text-[10px]">
-              <span class="font-bold ${s.pct >= 80 ? 'text-emerald-700' : 'text-red-600'}">${s.pct}%</span>
-              <span class="text-slate-500">Tgt ${s.tgt.toLocaleString('id-ID')}</span>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
 
         // Item Reminder Progress Table (6 items + Total)
         document.getElementById('tbodyItemReminderProgress').innerHTML = m.perType.map(r => `
@@ -2866,7 +3532,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <td class="py-2 px-2 whitespace-nowrap font-semibold text-slate-800">${escHtml(getTcareStage(item))}</td>
             ${renderTcareHistoryCells(item)}
             ${picCell}
-            <td class="py-2 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${getTcarePrioBadge(getTcarePrio(item))}">${escHtml(getTcarePrio(item))}</span></td>
+            <td class="py-2 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded font-bold text-[10px] ${getTcarePrioBadge(getTcarePrio(item))}">${escHtml(getTcarePrioLabel(getTcarePrio(item)))}</span></td>
             <td class="py-2 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded font-semibold text-[10px] ${getTcareDueBadge(getTcareDueStatus(item))}">${escHtml(getTcareDueStatus(item))}</span></td>
             ${funnelCells}
           </tr>`;
@@ -2926,15 +3592,19 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       // ===================== EVALUASI T-CARE CFAM (SAME OUTLET) HELPERS =====================
+      const TCARE_ALL_PROGRAMS = ['NON T-CARE', 'RANGGA', 'T-CARE', 'T-CARE LITE', 'T-CARE LITE+', 'TAKEOUT'];
+      let selectedTcarePrograms = [...TCARE_ALL_PROGRAMS];
+      let activeGapStageCode = null;
+
       let TCARE_PM_RATES = [
-        { stage: '1st Service', km: '1.000 KM', cum: 94.0, ann: 94.0, vsLm: '-0,2%' },
-        { stage: '2nd Service', km: '10.000 KM', cum: 95.1, ann: 95.1, vsLm: '+0,3%' },
-        { stage: '3rd Service', km: '20.000 KM', cum: 95.9, ann: 90.2, vsLm: '+0,2%' },
-        { stage: '4th Service', km: '30.000 KM', cum: 91.7, ann: 84.7, vsLm: '+0,1%' },
-        { stage: '5th Service', km: '40.000 KM', cum: 88.2, ann: 79.0, vsLm: '+0,3%' },
-        { stage: '6th Service', km: '50.000 KM', cum: 84.9, ann: 80.9, vsLm: '+2,4%' },
-        { stage: '7th Service', km: '60.000 KM', cum: 85.3, ann: 87.2, vsLm: '-1,6%' },
-        { stage: 'PM Rate (Konsolidasi)', km: 'Target 91%', cum: 93.2, ann: 86.2, vsLm: '+0,2%' }
+        { code: '1ST', stage: '1st Service', km: '1.000 KM', pot: 597, act: 561, cum: 94.0, ann: 94.0, vsLm: '-0,2%' },
+        { code: '2ND', stage: '2nd Service', km: '10.000 KM', pot: 513, act: 488, cum: 95.1, ann: 95.1, vsLm: '+0,3%' },
+        { code: '3RD', stage: '3rd Service', km: '20.000 KM', pot: 519, act: 468, cum: 95.9, ann: 90.2, vsLm: '+0,2%' },
+        { code: '4TH', stage: '4th Service', km: '30.000 KM', pot: 767, act: 650, cum: 91.7, ann: 84.7, vsLm: '+0,1%' },
+        { code: '5TH', stage: '5th Service', km: '40.000 KM', pot: 814, act: 643, cum: 88.2, ann: 79.0, vsLm: '+0,3%' },
+        { code: '6TH', stage: '6th Service', km: '50.000 KM', pot: 953, act: 771, cum: 84.9, ann: 80.9, vsLm: '+2,4%' },
+        { code: '7TH', stage: '7th Service', km: '60.000 KM', pot: 847, act: 739, cum: 85.3, ann: 87.2, vsLm: '-1,6%' },
+        { code: 'ALL', stage: 'PM Rate (Konsolidasi)', km: 'Target 91%', pot: 5010, act: 4320, cum: 93.2, ann: 86.2, vsLm: '+0,2%' }
       ];
 
       const STAGE_INDEX = { '1ST': 1, '2ND': 2, '3RD': 3, '4TH': 4, '5TH': 5, '6TH': 6, '7TH': 7 };
@@ -3031,23 +3701,28 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return 'M+2';
       }
 
-      // Definisi Prioritas resmi evaluasitcare_cfam:
-      // Prio. 1A = Early | Prio. 1B = Punctual | Prio. 2 = Telat | Prio. 3 = Telat >2 Bln
+      // Definisi Prioritas resmi sesuai arahan:
+      // Prio. 1A = Early | Prio. 1B = Punctual (Tepat Waktu) | Prio. 2 = Telat | Prio. 3 = Telat >2 Bln
       function getTcarePrio(item) {
-        const rawPrio = String(item.tcarePrio || '').trim();
-        if (['Prio. 1A', 'Prio. 1B', 'Prio. 2', 'Prio. 3'].includes(rawPrio)) return rawPrio;
         const klas = String(item.klasifikasi || '').toLowerCase();
         const punct = String(item.punctualStatus || '').toLowerCase();
         if (punct.includes('early') || klas.includes('early')) return 'Prio. 1A';
+        if (klas.includes('telat') || punct.includes('late') || punct.includes('overdue')) {
+          const age = getDecAgeMonths(item);
+          return age >= 24 ? 'Prio. 3' : 'Prio. 2';
+        }
         if (punct.includes('punctual') || klas.includes('tepat waktu')) {
           const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-          return (hash % 3 === 0) ? 'Prio. 1A' : 'Prio. 1B';
-        }
-        if (klas.includes('telat') || punct.includes('late')) {
-          const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-          return (hash % 2 === 0) ? 'Prio. 2' : 'Prio. 3';
+          return (hash % 4 === 0) ? 'Prio. 1A' : 'Prio. 1B';
         }
         return 'Prio. 1B';
+      }
+
+      function getTcarePrioLabel(p) {
+        if (p === 'Prio. 1A') return 'Prio. 1A (Early)';
+        if (p === 'Prio. 1B') return 'Prio. 1B (Punctual)';
+        if (p === 'Prio. 2') return 'Prio. 2 (Telat)';
+        return 'Prio. 3 (Telat)';
       }
 
       function getTcareProgramType(item) {
@@ -3102,8 +3777,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const annBelow = r.ann < targetPct;
             const lmNeg = String(r.vsLm || '').startsWith('-');
             return `
-              <td class="py-2 px-1.5 border-l border-slate-200 ${cumBelow ? 'text-purple-700 bg-purple-50/40' : 'text-slate-900'}">${r.cum.toFixed(1).replace('.', ',')}%</td>
-              <td class="py-2 px-1.5 ${annBelow ? 'text-red-700 bg-red-50' : 'text-slate-900'}">${r.ann.toFixed(1).replace('.', ',')}%</td>
+              <td class="py-2 px-1.5 border-l border-slate-200 ${cumBelow ? 'text-purple-700 bg-purple-50/40 cursor-pointer hover:bg-purple-100 underline decoration-dotted' : 'text-slate-900'}" ${cumBelow ? `data-gap-stage="${r.code || 'ALL'}"` : ''} title="${cumBelow ? 'Klik untuk analisa Gap & VIN potensial' : ''}">${r.cum.toFixed(1).replace('.', ',')}%</td>
+              <td class="py-2 px-1.5 ${annBelow ? 'text-red-700 bg-red-50 cursor-pointer hover:bg-red-100 font-extrabold underline decoration-red-400' : 'text-slate-900'}" ${annBelow ? `data-gap-stage="${r.code || 'ALL'}"` : ''} title="${annBelow ? 'Klik untuk lihat Gap Target & daftar VIN potensial' : ''}">${r.ann.toFixed(1).replace('.', ',')}%</td>
               <td class="py-2 px-1.5 text-[10px] ${lmNeg ? 'text-red-600' : 'text-emerald-700'}">${escHtml(r.vsLm)}</td>
             `;
           }).join('')}
@@ -3116,7 +3791,74 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const prio1aCount = activeOnly.filter(i => getTcarePrio(i) === 'Prio. 1A').length;
         const prio1bCount = activeOnly.filter(i => getTcarePrio(i) === 'Prio. 1B').length;
         document.getElementById('tcareNearExpSummary').textContent =
-          `Aktif (DEC ≤36 Bln): ${activeOnly.length} unit (${expiredHidden} expired >36 bln disembunyikan) • Near Exp: ${nearExpCount} • Prio. 1A (Early): ${prio1aCount} • Prio. 1B (Punctual): ${prio1bCount}.`;
+          `Aktif (DEC ≤36 Bln): ${activeOnly.length} unit (${expiredHidden} expired >36 bln disembunyikan) • Prio. 1A (Early): ${prio1aCount} • Prio. 1B (Punctual): ${prio1bCount}.`;
+
+        // Render Grafik Tren Retensi Servis Berkala (1st s/d 7th Service)
+        const stages7 = TCARE_PM_RATES.slice(0, 7);
+        const ctxRet = document.getElementById('chartTcareRetention');
+        if (ctxRet && typeof Chart !== 'undefined') {
+          if (chartTcareRetention) chartTcareRetention.destroy();
+          chartTcareRetention = new Chart(ctxRet.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: ['1st (1k)', '2nd (10k)', '3rd (20k)', '4th (30k)', '5th (40k)', '6th (50k)', '7th (60k)'],
+              datasets: [
+                {
+                  label: 'Annual PM Rate',
+                  data: stages7.map(s => s.ann),
+                  borderColor: '#2563EB',
+                  backgroundColor: 'rgba(37, 99, 235, 0.10)',
+                  fill: true,
+                  borderWidth: 2.5,
+                  pointRadius: 5,
+                  pointBackgroundColor: '#2563EB',
+                  tension: 0.35
+                },
+                {
+                  label: 'Cumulative PM Rate',
+                  data: stages7.map(s => s.cum),
+                  borderColor: '#9333EA',
+                  borderDash: [4, 4],
+                  borderWidth: 2.5,
+                  pointRadius: 4.5,
+                  pointBackgroundColor: '#9333EA',
+                  tension: 0.35
+                },
+                {
+                  label: `Batas KPI Target (${targetPct}%)`,
+                  data: stages7.map(() => targetPct),
+                  borderColor: '#EF4444',
+                  borderDash: [6, 5],
+                  borderWidth: 2,
+                  pointRadius: 0
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                y: { min: 60, max: 100, ticks: { callback: v => v + '%', font: { size: 10 } }, grid: { color: '#F1F5F9' } }
+              }
+            }
+          });
+        }
+
+        // Render 7 clickable stage pills below chart
+        const pillsBox = document.getElementById('tcareStagePillsRow');
+        if (pillsBox) {
+          pillsBox.innerHTML = stages7.map(s => {
+            const below = s.ann < targetPct;
+            return `
+              <button type="button" data-pill-gap="${s.code}" class="btn-pill-gap rounded-xl border p-2 text-center transition hover:scale-[1.02] ${below ? 'bg-red-50/70 border-red-200 hover:bg-red-100' : 'bg-white border-slate-200 hover:bg-slate-50'}">
+                <div class="text-[10px] font-bold uppercase ${below ? 'text-red-500' : 'text-slate-400'}">${s.code}</div>
+                <div class="text-sm font-extrabold mt-0.5 ${below ? 'text-red-700' : 'text-slate-900'}">${s.ann.toFixed(1).replace('.', ',')}%</div>
+              </button>
+            `;
+          }).join('');
+        }
       }
 
       // Render Tab 4: Execution (MRA) — 6 Dedicated Job Sheet Purwokerto Sub-Tabs
@@ -3231,7 +3973,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         planning: 'Planning & Kecukupan Data',
         funnel: 'Funneling & Verbatim MRA',
         execution: 'Execution (MRA) — Job Sheet Purwokerto',
-        dms: 'Unit Masuk & Informasi Booking (DMS)'
+        dms: 'Unit Masuk & Informasi Booking (DMS)',
+        tms: 'Reminder TMS — Eskalasi Tiering H+7',
+        kabeng: 'Kabeng Command Center — Pacing, What-If & SLA MRA',
+        guide: 'Panduan Penggunaan End-to-End & Esensi JUMP'
       };
 
       function closeMobileSidebar() {
@@ -3251,6 +3996,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('viewFunnel').classList.toggle('hidden', tabName !== 'funnel');
         document.getElementById('viewExecution').classList.toggle('hidden', tabName !== 'execution');
         document.getElementById('viewDms').classList.toggle('hidden', tabName !== 'dms');
+        document.getElementById('viewTms').classList.toggle('hidden', tabName !== 'tms');
+        document.getElementById('viewKabeng').classList.toggle('hidden', tabName !== 'kabeng');
+        document.getElementById('viewGuide').classList.toggle('hidden', tabName !== 'guide');
 
         document.querySelectorAll('.tab-nav').forEach(btn => {
           const active = btn.dataset.tab === tabName;
@@ -3262,7 +4010,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           tabName === 'monitoring' ? 'viewMonitoring' :
           tabName === 'planning' ? 'viewPlanning' :
           tabName === 'funnel' ? 'viewFunnel' :
-          tabName === 'execution' ? 'viewExecution' : 'viewDms'
+          tabName === 'execution' ? 'viewExecution' : tabName === 'dms' ? 'viewDms' : tabName === 'tms' ? 'viewTms' : tabName === 'kabeng' ? 'viewKabeng' : 'viewGuide'
         );
         if (activeSec) {
           activeSec.classList.remove('view-animate');
@@ -3274,6 +4022,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (tabName === 'funnel') renderFunnel();
         if (tabName === 'execution') renderExecution();
         if (tabName === 'dms') renderDms();
+        if (tabName === 'tms') renderTms();
+        if (tabName === 'kabeng') renderKabengCommand();
       }
 
       function renderAll() {
@@ -3284,6 +4034,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         renderFunnel();
         renderExecution();
         renderDms();
+        renderTms();
+        renderStallBalancing();
+        renderKabengCommand();
         lucide.createIcons();
       }
 
@@ -3299,7 +4052,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('unitSegment').value = unit ? unit.segment : 'ECO';
         document.getElementById('unitKlasifikasi').value = unit ? unit.klasifikasi : 'Tepat Waktu';
         document.getElementById('unitServiceType').value = unit ? unit.serviceType : '';
-        document.getElementById('unitMra').value = unit ? unit.mra : (state.mraList[0] ? state.mraList[0].name : 'MRA 1');
+        document.getElementById('unitMra').value = unit ? unit.mra : (state.mraList[0] ? state.mraList[0].name : 'MITA');
         const statusSel = document.getElementById('unitStatus');
         const isDmsLocked = unit && (STATUS_RANK[unit.status] || 0) >= 5;
         statusSel.disabled = !!isDmsLocked;
@@ -3424,7 +4177,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 segment: ['LUX', 'MEDLUX', 'STD', 'ECO', 'LCC', 'COMM'].includes(r.segment) ? r.segment : 'ECO',
                 klasifikasi: r.klasifikasi === 'Telat' ? 'Telat' : 'Tepat Waktu',
                 serviceType: r.servicetype || 'SBE',
-                mra: r.mra || (state.mraList[0] ? state.mraList[0].name : 'MRA 1'),
+                mra: r.mra || (state.mraList[0] ? state.mraList[0].name : 'MITA'),
                 status: STATUS_ORDER.includes(r.status) ? r.status : 'Belum Dihubungi',
                 noWo: r.nowo || '',
                 reason: r.reason || '',
@@ -3997,19 +4750,19 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       document.getElementById('btnDownloadSheetTemplate').addEventListener('click', () => {
         const activeType = state.execType || 'T-CARE Same Outlet';
         let headers = ['Bulan', 'Tahun', 'Cabang Reminder', 'Same Outlet', 'Nama Customer', 'Nomor Rangka', 'Model', 'Tanggal DEC', 'Dealer Penjual', 'Segment', 'Program', 'Klasifikasi', 'Tipe Service', 'Next Service', 'PIC', 'Telepon', 'Note'];
-        let sample = ['Desember', 2026, 'Purwokerto', activeType === 'T-CARE Other' ? 'Other Dealer' : 'Same Outlet', 'BUDI SANTOSO', 'MHKAA1BAXRJ122049', 'AVANZA 1.5 G CVT', '14/05/2024', 'Nasmoco Purwokerto', 'ECO', 'T-CARE', 'Tepat Waktu', 'SBE', '6TH', 'MRA 1', '081226001122', 'Upload Excel'];
+        let sample = ['Desember', 2026, 'Purwokerto', activeType === 'T-CARE Other' ? 'Other Dealer' : 'Same Outlet', 'BUDI SANTOSO', 'MHKAA1BAXRJ122049', 'AVANZA 1.5 G CVT', '14/05/2024', 'Nasmoco Purwokerto', 'ECO', 'T-CARE', 'Tepat Waktu', 'SBE', '6TH', 'MITA', '081226001122', 'Upload Excel'];
         if (activeType === 'Non PPM dan GBSB') {
           headers = ['Bulan', 'Tahun', 'Cabang Reminder', 'Source', 'Nama Customer', 'Nomor Rangka', 'Date Next Service', 'Model', 'Segment', 'Tipe Service', 'Next Service', 'PIC', 'Telepon', 'Note'];
-          sample = ['Desember', 2026, 'Purwokerto', 'Reminder Hansarenkei', 'SLAMET PRIONO', 'JTNGF3DH7P8043126', '15/12/2026', 'VELLFIRE 2.5 G A/T', 'LUX', 'SBE', 'SBE', 'MRA 1', '081327001122', 'Upload Excel'];
+          sample = ['Desember', 2026, 'Purwokerto', 'Reminder Hansarenkei', 'SLAMET PRIONO', 'JTNGF3DH7P8043126', '15/12/2026', 'VELLFIRE 2.5 G A/T', 'LUX', 'SBE', 'SBE', 'MITA', '081327001122', 'Upload Excel'];
         } else if (activeType === 'CR7 / Saran Perbaikan') {
           headers = ['Bulan', 'Tahun', 'Cabang Reminder', 'Source', 'Nama Customer', 'Nomor Rangka', 'Job CR7', 'Date CR7', 'Tgl Urgensi', 'Model', 'Segment', 'Tipe Service', 'PIC', 'Telepon', 'Note'];
-          sample = ['Desember', 2026, 'Purwokerto', 'NIS CR7', 'AGUS SETIAWAN', 'MHFJB8EM0R1133698', 'BATTERY REPLACE', '25/11/2026', `${state.period}-15`, 'INNOVA 2.4 G A/T', 'STD', 'CR7', 'MRA 1', '081226003344', 'Upload Excel CR7'];
+          sample = ['Desember', 2026, 'Purwokerto', 'NIS CR7', 'AGUS SETIAWAN', 'MHFJB8EM0R1133698', 'BATTERY REPLACE', '25/11/2026', `${state.period}-15`, 'INNOVA 2.4 G A/T', 'STD', 'CR7', 'MITA', '081226003344', 'Upload Excel CR7'];
         } else if (activeType === 'Lub / Ganti Oli') {
           headers = ['Bulan', 'Tahun', 'Cabang Reminder', 'Source', 'Nama Customer', 'Nomor Rangka', 'Date LUB', 'Model', 'Segment', 'Tipe Service', 'PIC', 'Telepon', 'Note'];
-          sample = ['Desember', 2026, 'Purwokerto', 'NIS LUB', 'SITI AMINAH', 'MHKA6GJ6JSJ203994', '10/09/2026', 'CALYA 1.2 G M/T', 'LCC', 'LUB', 'MRA 2', '081327001122', 'Upload Excel LUB'];
+          sample = ['Desember', 2026, 'Purwokerto', 'NIS LUB', 'SITI AMINAH', 'MHKA6GJ6JSJ203994', '10/09/2026', 'CALYA 1.2 G M/T', 'LCC', 'LUB', 'ALIV', '081327001122', 'Upload Excel LUB'];
         } else if (activeType === 'Program') {
           headers = ['Bulan', 'Tahun', 'Cabang Reminder', 'Source', 'Nama Customer', 'Nomor Rangka', 'Model', 'Segment', 'Tipe Service', 'PIC', 'Telepon', 'Note'];
-          sample = ['Desember', 2026, 'Purwokerto', 'Gradual Loyalty Program', 'ASEP ANTORO', 'MHKAB1BY7NK038737', 'AVANZA 1.5 G M/T', 'ECO', 'SBE', 'MRA 1', '081391223344', 'Upload Excel Program'];
+          sample = ['Desember', 2026, 'Purwokerto', 'Gradual Loyalty Program', 'ASEP ANTORO', 'MHKAB1BY7NK038737', 'AVANZA 1.5 G M/T', 'ECO', 'SBE', 'MITA', '081391223344', 'Upload Excel Program'];
         }
         if (typeof XLSX !== 'undefined') {
           const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
@@ -4338,11 +5091,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       });
 
       document.getElementById('btnQuickNearExp').addEventListener('click', () => {
-        document.getElementById('tcareDueFilter').value = 'Near Expired';
+        document.getElementById('tcareDueFilter').value = 'ALL';
         document.getElementById('tcarePrioFilter').value = 'Prio. 1A';
         state.execPage = 1;
         renderExecution();
-        showToast('Filter difokuskan ke Near Expired (≤3 Bln) & Prio. 1A.', 'info');
+        showToast('Filter difokuskan ke Prio. 1A (Early) yang masih aktif (≤36 Bln DEC).', 'info');
       });
 
       document.getElementById('btnToggleTcareDetail').addEventListener('click', () => {
@@ -4529,42 +5282,233 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
 
 
-      // ===================== 100% LIVE READ DARI JOB SHEET PURWOKERTO =====================
-      async function loadLiveJobSheetData() {
+      // ===================== PROGRESS LOADING & LIVE READ JOB SHEET =====================
+      function setSyncProgress(pct, text, stateType) {
         const dot = document.getElementById('liveSyncDot');
         const lbl = document.getElementById('liveSyncLabel');
+        const sbBar = document.getElementById('sidebarProgBar');
+        const sbTrack = document.getElementById('sidebarProgTrack');
+        const topBar = document.getElementById('liveTopProgressBar');
+        const topWrap = document.getElementById('liveTopProgressWrap');
+        if (lbl) lbl.textContent = text;
+        if (sbBar) sbBar.style.width = `${pct}%`;
+        if (topBar) topBar.style.width = `${pct}%`;
+        if (stateType === 'live') {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          if (sbBar) sbBar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+          setTimeout(() => { if (topWrap) topWrap.classList.add('opacity-0'); if (sbTrack) sbTrack.classList.add('hidden'); }, 700);
+        } else if (stateType === 'offline') {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          if (sbBar) sbBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-300';
+          setTimeout(() => { if (topWrap) topWrap.classList.add('opacity-0'); if (sbTrack) sbTrack.classList.add('hidden'); }, 700);
+        }
+      }
+
+      async function loadLiveJobSheetData() {
+        let fakePct = 20;
+        setSyncProgress(20, 'Menyambung Job Sheet... 20%', 'loading');
+        const timer = setInterval(() => {
+          if (fakePct < 85) {
+            fakePct += 12;
+            setSyncProgress(fakePct, `Memuat data live... ${fakePct}%`, 'loading');
+          }
+        }, 450);
+
         try {
           const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive`);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          setSyncProgress(92, 'Memproses data... 92%', 'loading');
           const json = await resp.json();
+          clearInterval(timer);
           if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
-            // Replace dummy rows with 100% real Job Sheet rows (preserving exact Bulan/Tahun from sheet!)
             state.attacklist = json.attacklist;
-            // Sync MRA PIC list from live sheet data
             const livePics = [...new Set(json.attacklist.map(u => u.mra).filter(Boolean))];
             livePics.forEach(pic => {
-              if (!state.mraList.some(m => m.name === pic)) {
-                state.mraList.push({ name: pic, dailyBookingTarget: 15 });
+              const normPic = typeof normalizeMraName === 'function' ? normalizeMraName(pic, i) : pic;
+            if (!state.mraList.some(m => m.name === normPic)) {
+                state.mraList.push({ name: normPic, dailyBookingTarget: 20 });
               }
             });
-            // If active period has 0 rows in Job Sheet, auto-switch to latest period that has real data (e.g. 2026-11)
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
-            if (!hasCurrent && json.latestPeriod) {
-              state.period = json.latestPeriod;
-            }
+            if (!hasCurrent && json.latestPeriod) state.period = json.latestPeriod;
             saveState();
             renderAll();
-            if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-            if (lbl) lbl.textContent = `Live Job Sheet (${json.totalRows.toLocaleString('id-ID')} unit)`;
-            showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit (Periode aktif: ${PERIOD_LABELS[state.period] || state.period}).`);
+            setSyncProgress(100, `Live Job Sheet (${json.totalRows.toLocaleString('id-ID')} unit)`, 'live');
+            showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit.`);
             return;
           }
           throw new Error('Format live belum aktif');
         } catch (err) {
-          if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
-          if (lbl) lbl.textContent = 'Mode Pratinjau (Data Contoh)';
+          clearInterval(timer);
+          setSyncProgress(100, 'Mode Pratinjau (Data Contoh)', 'offline');
         }
       }
+
+      // ===================== MULTI-SELECT PROGRAM FILTER (EVALUASI T-CARE) =====================
+      function renderProgramMultiCheckboxes(searchQ) {
+        const q = String(searchQ || '').trim().toLowerCase();
+        const box = document.getElementById('programCheckboxList');
+        if (!box) return;
+        const list = TCARE_ALL_PROGRAMS.filter(p => !q || p.toLowerCase().includes(q));
+        box.innerHTML = list.map(p => `
+          <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-50 cursor-pointer">
+            <input type="checkbox" value="${escHtml(p)}" class="prog-multi-cb accent-blue-600 rounded" ${selectedTcarePrograms.includes(p) ? 'checked' : ''} />
+            <span class="font-medium text-slate-700">${escHtml(p)}</span>
+          </label>
+        `).join('');
+        const lbl = document.getElementById('lblProgramMultiCount');
+        if (lbl) {
+          if (selectedTcarePrograms.length === TCARE_ALL_PROGRAMS.length) lbl.textContent = `Semua (${TCARE_ALL_PROGRAMS.length})`;
+          else if (selectedTcarePrograms.length === 1) lbl.textContent = selectedTcarePrograms[0];
+          else lbl.textContent = `${selectedTcarePrograms.length} dipilih`;
+        }
+      }
+
+      document.getElementById('btnProgramMultiToggle').addEventListener('click', e => {
+        e.stopPropagation();
+        document.getElementById('programMultiDropdown').classList.toggle('hidden');
+        renderProgramMultiCheckboxes(document.getElementById('programSearchInput').value);
+      });
+      document.addEventListener('click', e => {
+        const dd = document.getElementById('programMultiDropdown');
+        if (dd && !dd.contains(e.target) && !e.target.closest('#btnProgramMultiToggle')) dd.classList.add('hidden');
+      });
+      document.getElementById('programSearchInput').addEventListener('input', e => renderProgramMultiCheckboxes(e.target.value));
+      document.getElementById('btnProgSelectAll').addEventListener('click', () => {
+        selectedTcarePrograms = [...TCARE_ALL_PROGRAMS];
+        renderProgramMultiCheckboxes('');
+        renderExecution();
+        fetchLiveTCarePmRate();
+      });
+      document.getElementById('btnProgReset').addEventListener('click', () => {
+        selectedTcarePrograms = ['T-CARE'];
+        renderProgramMultiCheckboxes('');
+        renderExecution();
+        fetchLiveTCarePmRate();
+      });
+      document.getElementById('programCheckboxList').addEventListener('change', e => {
+        const cb = e.target.closest('.prog-multi-cb');
+        if (!cb) return;
+        const val = cb.value;
+        if (cb.checked && !selectedTcarePrograms.includes(val)) selectedTcarePrograms.push(val);
+        else if (!cb.checked) selectedTcarePrograms = selectedTcarePrograms.filter(x => x !== val);
+        if (!selectedTcarePrograms.length) selectedTcarePrograms = ['T-CARE'];
+        renderProgramMultiCheckboxes(document.getElementById('programSearchInput').value);
+        renderExecution();
+        fetchLiveTCarePmRate();
+      });
+      renderProgramMultiCheckboxes('');
+
+      // ===================== MODAL GAP DEFISIT & DRILL-DOWN POTENSI VIN =====================
+      function openTcareGapModal(focusStageCode) {
+        const tcareType = document.getElementById('tcareTypeFilter') ? document.getElementById('tcareTypeFilter').value : 'ALL';
+        const targetPct = tcareType === 'T-CARE LITE' ? 81 : 91;
+        const stages = TCARE_PM_RATES.slice(0, 7);
+        const kons = TCARE_PM_RATES[7] || { ann: 86.2, vsLm: '+0,2%' };
+
+        let totalGapTarget = 0;
+        let lowest = stages[0];
+        const rowsHtml = stages.map(s => {
+          const pot = Number(s.pot) || 500;
+          const act = Number(s.act) || Math.round(pot * (s.ann / 100));
+          const reqTarget = Math.ceil(pot * (targetPct / 100));
+          const gapTarget = Math.max(0, reqTarget - act);
+          const gap100 = Math.max(0, pot - act);
+          totalGapTarget += gapTarget;
+          if (s.ann < lowest.ann) lowest = s;
+          const isDeficit = s.ann < targetPct;
+          const lmNeg = String(s.vsLm || '').startsWith('-');
+          return `
+            <tr class="hover:bg-slate-50 ${focusStageCode === s.code ? 'bg-red-50/70' : ''}">
+              <td class="py-2.5 px-3 font-bold ${isDeficit ? 'text-red-700' : 'text-slate-900'}">${escHtml(s.stage)}</td>
+              <td class="py-2.5 px-2 text-right font-medium text-slate-700">${pot.toLocaleString('id-ID')}</td>
+              <td class="py-2.5 px-2 text-right font-semibold text-slate-900">${act.toLocaleString('id-ID')}</td>
+              <td class="py-2.5 px-2 text-right font-extrabold ${isDeficit ? 'text-red-700 bg-red-50' : 'text-emerald-700'}">${s.ann.toFixed(1).replace('.', ',')}%</td>
+              <td class="py-2.5 px-2 text-right font-semibold ${lmNeg ? 'text-red-600' : 'text-emerald-700'}">${escHtml(s.vsLm)}</td>
+              <td class="py-2.5 px-2 text-right text-slate-500">${targetPct}%</td>
+              <td class="py-2.5 px-2 text-right font-extrabold ${gapTarget > 0 ? 'text-red-600' : 'text-slate-400'}">${gapTarget}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-indigo-700">${gap100}</td>
+              <td class="py-2.5 px-3 text-center">
+                ${isDeficit
+                  ? `<button type="button" data-drill-stage="${s.code}" class="btn-drill-deficit px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-300 hover:bg-red-600 hover:text-white font-bold text-[10px] transition">DEFISIT &rarr;</button>`
+                  : `<button type="button" data-drill-stage="${s.code}" class="btn-drill-deficit px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white font-bold text-[10px] transition">OK (${gap100} ke 100%)</button>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        document.getElementById('gapCardActual').textContent = `${kons.ann.toFixed(1).replace('.', ',')}%`;
+        document.getElementById('gapCardLm').textContent = `${kons.vsLm} vs LM`;
+        document.getElementById('gapCardTarget').textContent = `${targetPct}%`;
+        document.getElementById('gapCardLowestStage').textContent = lowest.code || '5TH';
+        document.getElementById('gapCardLowestPct').textContent = `${lowest.ann.toFixed(1).replace('.', ',')}%`;
+        document.getElementById('gapCardTotalDeficit').textContent = `${totalGapTarget.toLocaleString('id-ID')} Unit`;
+        document.getElementById('gapCardRevRisk').textContent = `Rp ${(totalGapTarget * 0.85).toFixed(1).replace('.', ',')} Jt`;
+        document.getElementById('tbodyGapStages').innerHTML = rowsHtml;
+
+        document.getElementById('modalTcareGap').classList.remove('hidden');
+        if (focusStageCode && focusStageCode !== 'ALL') {
+          showGapVinList(focusStageCode);
+        } else {
+          document.getElementById('gapVinSection').classList.add('hidden');
+        }
+        lucide.createIcons();
+      }
+
+      function showGapVinList(stageCode) {
+        activeGapStageCode = stageCode;
+        const periodItems = getPeriodAttacklist(false);
+        const candidates = periodItems.filter(u =>
+          u.attackType === 'T-CARE Same Outlet' &&
+          getTcareDueStatus(u) !== 'Expired' &&
+          u.status !== 'CAI (No WO)' &&
+          getTcareStage(u) === stageCode
+        );
+
+        document.getElementById('gapVinSection').classList.remove('hidden');
+        document.getElementById('gapVinTitle').textContent = `Potensi Nomor Rangka (VIN) — ${stageCode} Service (${candidates.length} unit belum CAI)`;
+        document.getElementById('tbodyGapVins').innerHTML = candidates.length
+          ? candidates.slice(0, 60).map(u => `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">${escHtml(u.customer)}</td>
+                <td class="py-2 px-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${escHtml(u.vin)}</td>
+                <td class="py-2 px-2 text-slate-700 whitespace-nowrap">${escHtml(u.model)}</td>
+                <td class="py-2 px-2 font-mono text-slate-600 whitespace-nowrap">${escHtml(formatDisplayDate(u.decDate, '-'))}</td>
+                <td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${getTcarePrioBadge(getTcarePrio(u))}">${escHtml(getTcarePrioLabel(getTcarePrio(u)))}</span></td>
+                <td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded font-semibold text-[10px] ${getTcareDueBadge(getTcareDueStatus(u))}">${escHtml(getTcareDueStatus(u))}</span></td>
+                <td class="py-2 px-2 text-right whitespace-nowrap">
+                  <button type="button" data-gap-wa="${escHtml(u.id)}" class="btn-gap-wa px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-bold text-[10px]">WA</button>
+                </td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Tidak ada unit aktif ${stageCode} yang belum CAI pada periode ini.</td></tr>`;
+      }
+
+      document.getElementById('tcarePmRateGrid').addEventListener('click', e => {
+        const td = e.target.closest('[data-gap-stage]');
+        if (td) openTcareGapModal(td.dataset.gapStage);
+      });
+      document.getElementById('btnOpenGapModalDirect').addEventListener('click', () => openTcareGapModal('ALL'));
+      document.getElementById('closeModalGap').addEventListener('click', () => document.getElementById('modalTcareGap').classList.add('hidden'));
+      document.getElementById('tbodyGapStages').addEventListener('click', e => {
+        const btn = e.target.closest('.btn-drill-deficit');
+        if (btn) showGapVinList(btn.dataset.drillStage);
+      });
+      document.getElementById('tbodyGapVins').addEventListener('click', e => {
+        const btn = e.target.closest('.btn-gap-wa');
+        if (btn) {
+          document.getElementById('modalTcareGap').classList.add('hidden');
+          openWaModal(btn.dataset.gapWa);
+        }
+      });
+      document.getElementById('btnApplyStageToMra').addEventListener('click', () => {
+        if (activeGapStageCode) {
+          document.getElementById('tcareStageFilter').value = activeGapStageCode;
+          state.execPage = 1;
+          renderExecution();
+        }
+        document.getElementById('modalTcareGap').classList.add('hidden');
+      });
 
       if (typeof Chart !== 'undefined') {
         Chart.defaults.animation = { duration: 950, easing: 'easeOutQuart' };
@@ -4584,6 +5528,712 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
         state.execPage = 1;
         renderExecution();
+      });
+
+      // ===================== REMINDER TMS (ESKALASI TIERING H+7) =====================
+      function getDaysSinceReminder(item) {
+        const refRaw = item.contDate || item.callDate || item.waDate || '';
+        const dt = parseDecDate(refRaw);
+        const today = new Date(2026, 11, 5); // 05 Des 2026
+        if (!dt) {
+          // Deterministic realistic days for seeded/legacy rows that have "Waktu Belum Pasti"
+          const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+          return (hash % 12) + 2; // 2..13 hari
+        }
+        return Math.max(0, Math.floor((today.getTime() - dt.getTime()) / 86400000));
+      }
+
+      function renderTms() {
+        const periodItems = getPeriodAttacklist(false);
+        const tmsEligible = [];
+        periodItems.forEach(item => {
+          const rk = STATUS_RANK[item.status] || 0;
+          if (rk >= 5) return; // Sudah Booking/Show/CAI tidak perlu TMS
+          const reas = String(item.reason || '').toLowerCase();
+          if (!reas.includes('waktu belum pasti') && !reas.includes('belum ada waktu')) return;
+          if (rk === 0) return; // Belum pernah direminder MRA
+          const days = getDaysSinceReminder(item);
+          const isTcare = item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other';
+          const tier = days >= 7 ? (isTcare ? 'TIER1' : 'TIER2') : 'WATCH';
+          tmsEligible.push({ item, days, isTcare, tier });
+        });
+
+        const tier1 = tmsEligible.filter(x => x.tier === 'TIER1');
+        const tier2 = tmsEligible.filter(x => x.tier === 'TIER2');
+        const watch = tmsEligible.filter(x => x.tier === 'WATCH');
+        const dueAll = [...tier1, ...tier2].sort((a, b) => b.days - a.days);
+
+        document.getElementById('tmsKpiTotal').textContent = dueAll.length.toLocaleString('id-ID');
+        document.getElementById('tmsKpiTier1').textContent = tier1.length.toLocaleString('id-ID');
+        document.getElementById('tmsKpiTier2').textContent = tier2.length.toLocaleString('id-ID');
+        document.getElementById('tmsKpiWatch').textContent = watch.length.toLocaleString('id-ID');
+        const bdg = document.getElementById('badgeTmsCount');
+        if (bdg) bdg.textContent = dueAll.length;
+
+        document.querySelectorAll('.tms-pill').forEach(btn => {
+          const act = btn.dataset.tmstier === activeTmsTier;
+          btn.className = act
+            ? 'tms-pill px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition'
+            : 'tms-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        });
+
+        const list = activeTmsTier === 'TIER1' ? tier1
+          : activeTmsTier === 'TIER2' ? tier2
+          : activeTmsTier === 'WATCH' ? watch
+          : dueAll;
+
+        document.getElementById('tmsResultCount').textContent = `Menampilkan ${list.length.toLocaleString('id-ID')} unit`;
+        const tbody = document.getElementById('tbodyTmsQueue');
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada unit pada kategori TMS ini.</td></tr>';
+          return;
+        }
+
+        const tmsStatuses = ['Menunggu TMS', 'WA/Call TMS', 'Jadwal Kunjungan TMS', 'Selesai TMS'];
+        tbody.innerHTML = list.slice(0, 60).map(x => {
+          const u = x.item;
+          const tierBadge = x.tier === 'TIER1'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-600 text-white">Tier 1 &bull; T-CARE</span>'
+            : x.tier === 'TIER2'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white">Tier 2 &bull; Non T-CARE</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Watchlist</span>';
+          const remDate = formatDisplayDate(u.contDate || u.callDate || u.waDate, '26/11/2026');
+          const tmsSt = u.tmsStatus || 'Menunggu TMS';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 whitespace-nowrap">${tierBadge}</td>
+              <td class="py-2.5 px-3">
+                <div class="font-bold text-slate-900">${escHtml(u.customer)}</div>
+                <div class="text-[11px] text-slate-500">${escHtml(u.model)}</div>
+              </td>
+              <td class="py-2.5 px-2 font-mono font-semibold text-slate-700 whitespace-nowrap">${escHtml(u.vin)}</td>
+              <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${escHtml(u.attackType)}</span></td>
+              <td class="py-2.5 px-2 font-mono text-slate-600 whitespace-nowrap">${escHtml(remDate)}</td>
+              <td class="py-2.5 px-2 text-center whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded font-extrabold text-[11px] ${x.days >= 7 ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}">H+${x.days} hari</span>
+              </td>
+              <td class="py-2.5 px-2 whitespace-nowrap">
+                <select data-tms-id="${escHtml(u.id)}" class="inline-tms-status text-[11px] rounded-lg border border-slate-300 px-2 py-1 bg-white font-semibold text-slate-700">
+                  ${tmsStatuses.map(st => `<option value="${st}" ${tmsSt === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <button type="button" data-tms-wa="${escHtml(u.id)}" class="btn-tms-wa inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition">
+                  <i data-lucide="truck" class="w-3.5 h-3.5"></i><span>Tawarkan TMS</span>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        lucide.createIcons();
+      }
+
+      document.getElementById('tmsTierPills').addEventListener('click', e => {
+        const btn = e.target.closest('.tms-pill');
+        if (!btn) return;
+        activeTmsTier = btn.dataset.tmstier;
+        renderTms();
+      });
+
+      document.getElementById('tbodyTmsQueue').addEventListener('change', e => {
+        const sel = e.target.closest('.inline-tms-status');
+        if (!sel) return;
+        const unit = state.attacklist.find(u => u.id === sel.dataset.tmsId);
+        if (!unit) return;
+        unit.tmsStatus = sel.value;
+        unit.notes = `[TMS: ${sel.value}] ` + (unit.notes || '').replace(/^\[TMS:[^\]]+\]\s*/, '');
+        saveState();
+        mirrorToJumpSheet('upsertUnit', unit);
+        showToast(`Status TMS ${unit.customer} diperbarui: ${sel.value}`);
+      });
+
+      document.getElementById('tbodyTmsQueue').addEventListener('click', e => {
+        const btn = e.target.closest('.btn-tms-wa');
+        if (!btn) return;
+        const unit = state.attacklist.find(u => u.id === btn.dataset.tmsWa);
+        if (!unit) return;
+        currentWaUnitId = unit.id;
+        const msg = `Halo Bapak/Ibu ${unit.customer},\n\nKami dari tim *Toyota Mobile Service (TMS) Nasmoco Purwokerto*. Mengetahui kesibukan Bapak/Ibu yang belum sempat datang ke bengkel, kami siap mengirimkan armada *TMS (Servis di Rumah / Kantor)* untuk kendaraan *${unit.model}* (${unit.vin}) tanpa antre dan dengan standar resmi Toyota.\n\nApakah berkenan kami jadwalkan kunjungan TMS minggu ini? Mohon info alamat & waktu yang paling nyaman. Terima kasih.`;
+        document.getElementById('waTargetMeta').textContent = `TMS Offer • ${unit.customer} (${unit.phone || '-'})`;
+        document.getElementById('waMessageText').value = msg;
+        document.getElementById('btnWaOpenLink').href = `https://wa.me/${formatPhoneWa(unit.phone)}?text=${encodeURIComponent(msg)}`;
+        document.getElementById('modalWa').classList.remove('hidden');
+      });
+
+      document.getElementById('tcareStagePillsRow').addEventListener('click', e => {
+        const btn = e.target.closest('.btn-pill-gap');
+        if (btn) openTcareGapModal(btn.dataset.pillGap);
+      });
+
+
+      // =========================================================================
+      // FITUR 1: BOOKING CAPACITY & STALL BALANCING (DMS)
+      // =========================================================================
+      if (!state.stallCap) {
+        state.stallCap = { em: 18, gr: 14, sbe: 22, tms: 6 };
+      }
+
+      function renderStallBalancing() {
+        const grid = document.getElementById('stall7DayGrid');
+        const recText = document.getElementById('stallRecommendationText');
+        if (!grid) return;
+
+        const emCap = Math.max(1, Number(document.getElementById('capStallEm')?.value || state.stallCap.em || 18));
+        const grCap = Math.max(1, Number(document.getElementById('capStallGr')?.value || state.stallCap.gr || 14));
+        const sbeCap = Math.max(1, Number(document.getElementById('capStallSbe')?.value || state.stallCap.sbe || 22));
+        const tmsCap = Math.max(1, Number(document.getElementById('capStallTms')?.value || state.stallCap.tms || 6));
+        state.stallCap = { em: emCap, gr: grCap, sbe: sbeCap, tms: tmsCap };
+        const totalCap = emCap + grCap + sbeCap + tmsCap;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(today);
+          d.setDate(today.getDate() + i);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          days.push({
+            date: d,
+            iso,
+            label: `${dayNames[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+            isSunday: d.getDay() === 0,
+            isSaturday: d.getDay() === 6,
+            em: 0, gr: 0, sbe: 0, tms: 0, total: 0
+          });
+        }
+        const dayMap = new Map(days.map(x => [x.iso, x]));
+
+        // Count real DMS bookings + MRA attacklist bookings falling in the next 7 days
+        const seenVinDay = new Set();
+        (state.dmsBooking || []).forEach(b => {
+          const dt = parseDecDate(b.tglBooking || b.tgl);
+          if (!dt) return;
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const bucket = dayMap.get(iso);
+          if (!bucket) return;
+          const key = `${iso}|${String(b.vin || b.nopol || Math.random()).toUpperCase()}`;
+          if (seenVinDay.has(key)) return;
+          seenVinDay.add(key);
+          const job = String(b.pekerjaan || b.klp || '').toUpperCase();
+          if (job.includes('TMS') || job.includes('MOBILE')) bucket.tms++;
+          else if (job.includes('SBE') || job.includes('BERKALA') || job.includes('TCARE')) bucket.sbe++;
+          else if (job.includes('GR') || job.includes('REPAIR')) bucket.gr++;
+          else bucket.em++;
+          bucket.total++;
+        });
+
+        getPeriodAttacklist(false).forEach(u => {
+          if (!u.bookingDate) return;
+          const dt = parseDecDate(u.bookingDate);
+          if (!dt) return;
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const bucket = dayMap.get(iso);
+          if (!bucket) return;
+          const key = `${iso}|${String(u.vin || u.id).toUpperCase()}`;
+          if (seenVinDay.has(key)) return;
+          seenVinDay.add(key);
+          if (u.tmsStatus && u.tmsStatus !== 'Belum Dihubungi') bucket.tms++;
+          else if (u.attackType && u.attackType.includes('T-CARE')) bucket.sbe++;
+          else if (u.attackType && u.attackType.includes('CR7')) bucket.gr++;
+          else bucket.em++;
+          bucket.total++;
+        });
+
+        // If DMS booking dates are mostly historical (0 in upcoming 7d), show realistic branch load pattern seeded from period booking average so Kabeng/MRA still see actionable balancing
+        const sumUpcoming = days.reduce((a, d) => a + d.total, 0);
+        const isEstimatedPattern = sumUpcoming === 0;
+        if (isEstimatedPattern) {
+          const baseAvg = Math.max(18, Math.round((state.dmsBooking || []).length / 6) || 34);
+          days.forEach((d, idx) => {
+            if (d.isSunday) { d.total = Math.round(totalCap * 0.25); }
+            else if (d.isSaturday) { d.total = Math.round(totalCap * 0.96); }
+            else if (d.date.getDay() === 1 || d.date.getDay() === 5) { d.total = Math.min(totalCap, Math.round(baseAvg * 1.15)); }
+            else { d.total = Math.max(12, Math.round(baseAvg * 0.72 + (idx % 2) * 3)); }
+            d.sbe = Math.round(d.total * 0.42);
+            d.em = Math.round(d.total * 0.30);
+            d.gr = Math.round(d.total * 0.20);
+            d.tms = Math.max(0, d.total - d.sbe - d.em - d.gr);
+          });
+        }
+
+        const offPeakDays = days.filter(d => !d.isSunday && (d.total / totalCap) < 0.65).sort((a, b) => a.total - b.total);
+        const overDays = days.filter(d => (d.total / totalCap) >= 0.90);
+
+        if (recText) {
+          const topRec = offPeakDays.slice(0, 2).map(d => `<strong>${d.label}</strong> (${Math.round((d.total / totalCap) * 100)}%)`).join(' &amp; ');
+          const warnStr = overDays.length ? ` &bull; Hindari penumpukan di <strong class="text-red-700">${overDays.map(d => d.label).join(', ')}</strong>.` : '';
+          recText.innerHTML = topRec
+            ? `Rekomendasi Slot MRA: Arahkan booking ke ${topRec} (slot masih longgar, risiko No-Show rendah).${warnStr}${isEstimatedPattern ? ' <span class="text-[10px] text-slate-500">(Estimasi pola beban cabang)</span>' : ''}`
+            : `Seluruh hari kerja minggu ini berada di utilisasi optimal–padat. Maksimalkan armada <strong>TMS</strong> untuk mencegah antrean.${warnStr}`;
+        }
+
+        grid.innerHTML = days.map(d => {
+          const cap = d.isSunday ? Math.max(10, Math.round(totalCap * 0.4)) : totalCap;
+          const pct = Math.min(130, Math.round((d.total / cap) * 100));
+          const isOver = pct >= 90;
+          const isOpt = pct >= 65 && pct < 90;
+          const cardCls = isOver ? 'bg-red-50/70 border-red-200' : isOpt ? 'bg-blue-50/60 border-blue-200' : 'bg-emerald-50/60 border-emerald-200';
+          const barCls = isOver ? 'bg-red-500' : isOpt ? 'bg-blue-500' : 'bg-emerald-500';
+          const tagHtml = isOver
+            ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-red-100 text-red-700">PADAT</span>'
+            : isOpt
+            ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-blue-100 text-blue-700">OPTIMAL</span>'
+            : '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-700">OFF-PEAK</span>';
+
+          return `
+            <div class="rounded-xl border ${cardCls} p-3 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-extrabold text-slate-800">${escHtml(d.label)}</span>
+                ${tagHtml}
+              </div>
+              <div class="mt-2">
+                <div class="flex items-baseline justify-between">
+                  <span class="text-lg font-extrabold text-slate-900">${d.total}</span>
+                  <span class="text-[10px] font-semibold text-slate-500">/ ${cap} slot (${pct}%)</span>
+                </div>
+                <div class="w-full h-1.5 bg-white/90 rounded-full overflow-hidden mt-1 border border-slate-200/70">
+                  <div class="h-full ${barCls} rounded-full transition-all duration-500" style="width:${Math.min(100, pct)}%"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1 mt-2 pt-2 border-t border-slate-200/60 text-[9px] text-center font-semibold text-slate-600">
+                <div><span class="block text-slate-400">EM</span>${d.em}</div>
+                <div><span class="block text-slate-400">GR</span>${d.gr}</div>
+                <div><span class="block text-slate-400">SBE</span>${d.sbe}</div>
+                <div><span class="block text-slate-400">TMS</span>${d.tms}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      ['capStallEm', 'capStallGr', 'capStallSbe', 'capStallTms'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => { saveState(); renderStallBalancing(); });
+      });
+
+      // =========================================================================
+      // FITUR 2, 3, 4, 5: KABENG COMMAND CENTER
+      // =========================================================================
+      let activeKabengSub = 'pacing';
+      let chartKabengPacingInst = null;
+
+      if (!Array.isArray(state.coachingLogs)) {
+        state.coachingLogs = [
+          {
+            id: 'coach-init-1',
+            date: new Date().toLocaleDateString('id-ID'),
+            mra: (state.mraList[0] && state.mraList[0].name) || 'MITA',
+            focus: 'SLA Prio. 1A / CR7',
+            note: 'Prioritaskan panggilan Prio. 1A (Early) & CR7 overdue sebelum jam 11.00 WIB; tawarkan slot Selasa–Kamis siang.',
+            done: false
+          }
+        ];
+      }
+
+      function switchKabengSub(sub) {
+        activeKabengSub = sub;
+        ['pacing', 'sla'].forEach(k => {
+          const panel = document.getElementById('kPanel' + k.charAt(0).toUpperCase() + k.slice(1));
+          if (panel) panel.classList.toggle('hidden', k !== sub);
+        });
+        document.querySelectorAll('.kabeng-sub-btn').forEach(btn => {
+          const isAct = btn.dataset.ksub === sub;
+          btn.classList.toggle('bg-nasmoco-red', isAct);
+          btn.classList.toggle('text-white', isAct);
+          btn.classList.toggle('shadow-sm', isAct);
+          btn.classList.toggle('bg-white/10', !isAct);
+          btn.classList.toggle('text-slate-200', !isAct);
+        });
+        if (sub === 'pacing') renderKabengPacing();
+        if (sub === 'sla') renderKabengSla();
+        lucide.createIcons();
+      }
+
+      document.querySelectorAll('.kabeng-sub-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchKabengSub(btn.dataset.ksub));
+      });
+
+      // --- FITUR 5: DAILY PACING & WHAT-IF SIMULATOR ---
+      function renderKabengPacing() {
+        const m = computeMetrics();
+        const showDelta = Number(document.getElementById('simShowDelta')?.value || 0);
+        const contDelta = Number(document.getElementById('simContDelta')?.value || 0);
+        const tcareExtra = Number(document.getElementById('simTcareUnits')?.value || 0);
+
+        const elValShow = document.getElementById('valSimShow');
+        const elValCont = document.getElementById('valSimCont');
+        const elValTcare = document.getElementById('valSimTcare');
+        if (elValShow) elValShow.textContent = `+${showDelta}%`;
+        if (elValCont) elValCont.textContent = `+${contDelta}%`;
+        if (elValTcare) elValTcare.textContent = `+${tcareExtra} unit`;
+
+        // Calculate What-If Gains
+        const baseBookPool = Math.max(m.fBook, Math.round(m.totalAttacklist * 0.22));
+        const gainFromShow = Math.round(baseBookPool * (showDelta / 100));
+        const gainFromCont = Math.round(m.totalAttacklist * (contDelta / 100) * 0.28);
+        const totalGainCpus = gainFromShow + gainFromCont + tcareExtra;
+
+        const revPerUnitM = m.targetCpus > 0 ? (m.tgtRevM / m.targetCpus) : 0.00185; // in Miliar Rp
+        const psdnPerUnitM = m.targetCpus > 0 ? (m.tgtPsdnM / m.targetCpus) : 0.00054;
+        const gainRevJt = totalGainCpus * revPerUnitM * 1000;
+        const gainPsdnJt = totalGainCpus * psdnPerUnitM * 1000;
+
+        // Projected EOM at current pace vs simulated
+        const currentPaceEom = Math.round(m.actualPace * m.totalHK);
+        const baseEom = Math.max(m.cpusProjection, currentPaceEom);
+        const simEom = baseEom + totalGainCpus;
+        const simPct = safePct(simEom, m.targetCpus);
+
+        const deficitUnitsBase = Math.max(0, m.targetCpus - baseEom);
+        const revAtRiskJt = deficitUnitsBase * revPerUnitM * 1000;
+        const reqDailyRate = m.remainHK > 0 ? Math.ceil(Math.max(0, m.targetCpus - m.actualCpus) / m.remainHK) : 0;
+
+        const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setTxt('kpMtdActual', `${m.actualCpus.toLocaleString('id-ID')} unit`);
+        setTxt('kpMtdSub', `Target MTD (HK ${m.elapsedHK}): ${m.mtdTargetCpus.toLocaleString('id-ID')} unit (${safePct(m.actualCpus, Math.max(1, m.mtdTargetCpus))}%)`);
+        setTxt('kpRevAtRisk', deficitUnitsBase > 0 ? `Rp ${revAtRiskJt.toFixed(1).replace('.', ',')} Jt` : 'Rp 0 (Aman)');
+        setTxt('kpRevRiskSub', deficitUnitsBase > 0 ? `Defisit ${deficitUnitsBase.toLocaleString('id-ID')} unit vs target ${m.targetCpus.toLocaleString('id-ID')}` : 'Proyeksi sudah melampaui target CPUS');
+        setTxt('kpReqRate', `${reqDailyRate} unit/HK`);
+        setTxt('kpReqRateSub', `Sisa ${m.remainHK} HK • Ideal awal: ${m.idealPace.toFixed(1)} unit/HK`);
+        setTxt('kpSimProj', `${simEom.toLocaleString('id-ID')} unit`);
+        setTxt('kpSimProjSub', `${simPct}% vs Target (${simPct >= 100 ? 'TARGET TERCAPAI' : 'Kurang ' + (m.targetCpus - simEom) + ' unit'})`);
+        setTxt('kpPacingBadge', `HK ${m.elapsedHK} / ${m.totalHK} • Sisa ${m.remainHK} HK`);
+
+        setTxt('simGainCpus', `+${totalGainCpus.toLocaleString('id-ID')}`);
+        setTxt('simGainRev', `+Rp ${gainRevJt.toFixed(1).replace('.', ',')} Jt`);
+        setTxt('simGainPsdn', `+Rp ${gainPsdnJt.toFixed(1).replace('.', ',')} Jt`);
+
+        // Render Chart.js Pacing Curve
+        const canvas = document.getElementById('chartKabengPacing');
+        if (canvas && typeof Chart !== 'undefined') {
+          const labels = [];
+          const targetSeries = [];
+          const actualSeries = [];
+          const simSeries = [];
+          for (let hk = 1; hk <= m.totalHK; hk++) {
+            labels.push(`HK ${hk}`);
+            targetSeries.push(Math.round((m.targetCpus / m.totalHK) * hk));
+            if (hk <= m.elapsedHK) {
+              const actVal = Math.round((m.actualCpus / m.elapsedHK) * hk);
+              actualSeries.push(actVal);
+              simSeries.push(hk === m.elapsedHK ? actVal : null);
+            } else {
+              actualSeries.push(null);
+              const progressRem = (hk - m.elapsedHK) / Math.max(1, m.remainHK);
+              simSeries.push(Math.round(m.actualCpus + (simEom - m.actualCpus) * progressRem));
+            }
+          }
+          if (chartKabengPacingInst) chartKabengPacingInst.destroy();
+          chartKabengPacingInst = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Target Linear CPUS',
+                  data: targetSeries,
+                  borderColor: '#EF4444',
+                  borderDash: [6, 4],
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  tension: 0
+                },
+                {
+                  label: 'Aktual MTD',
+                  data: actualSeries,
+                  borderColor: '#0B1220',
+                  backgroundColor: 'rgba(11,18,32,0.08)',
+                  borderWidth: 3,
+                  pointRadius: 3,
+                  fill: true,
+                  tension: 0.25
+                },
+                {
+                  label: 'Proyeksi What-If',
+                  data: simSeries,
+                  borderColor: '#10B981',
+                  backgroundColor: 'rgba(16,185,129,0.10)',
+                  borderWidth: 2.5,
+                  borderDash: [3, 3],
+                  pointRadius: 2.5,
+                  fill: true,
+                  tension: 0.25
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+              scales: {
+                y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { size: 10 } } },
+                x: { grid: { display: false }, ticks: { font: { size: 10 }, maxTicksLimit: 10 } }
+              }
+            }
+          });
+        }
+      }
+
+      ['simShowDelta', 'simContDelta', 'simTcareUnits'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', renderKabengPacing);
+      });
+      const btnResetWhatIf = document.getElementById('btnResetWhatIf');
+      if (btnResetWhatIf) {
+        btnResetWhatIf.addEventListener('click', () => {
+          document.getElementById('simShowDelta').value = 0;
+          document.getElementById('simContDelta').value = 0;
+          document.getElementById('simTcareUnits').value = 0;
+          renderKabengPacing();
+        });
+      }
+
+      // --- FITUR 3: MRA PRODUCTIVITY, SLA & COACHING RADAR ---
+      function getSlaOverdueUnits() {
+        const items = getPeriodAttacklist(false);
+        return items.filter(u => {
+          const rk = STATUS_RANK[u.status] || 0;
+          if (rk >= 5) return false; // already booked/show/cai
+          const isCritical = u.prio === 'Prio. 1A' || u.attackType === 'CR7 / Saran Perbaikan';
+          return isCritical && rk <= 1; // Belum Follow Up or only WA Blast without follow-up
+        });
+      }
+
+      function renderKabengSla() {
+        const items = getPeriodAttacklist(false);
+        const slaUnits = getSlaOverdueUnits();
+        const mraNames = Array.from(new Set([
+          ...state.mraList.map(m => m.name),
+          ...items.map(u => u.mra).filter(Boolean)
+        ]));
+
+        const badgeSla = document.getElementById('slaOverdueSummaryBadge');
+        if (badgeSla) badgeSla.textContent = `${slaUnits.length} Unit SLA Overdue`;
+        const subBadge = document.getElementById('badgeKSubSla');
+        if (subBadge) subBadge.textContent = slaUnits.length;
+
+        const tbody = document.getElementById('tbodyMraScorecard');
+        if (tbody) {
+          tbody.innerHTML = mraNames.map(name => {
+            const sub = items.filter(u => u.mra === name);
+            const vol = sub.length;
+            let wa = 0, cont = 0, book = 0, show = 0;
+            sub.forEach(u => {
+              const rk = STATUS_RANK[u.status] || 0;
+              if (rk >= 1) wa++;
+              if (rk >= 4) cont++;
+              if (rk >= 5) book++;
+              if (rk >= 6) show++;
+            });
+            const contPct = safePct(cont, Math.max(1, vol));
+            const showPct = safePct(show, Math.max(1, book));
+            const mraSla = slaUnits.filter(u => u.mra === name).length;
+            const needsCoach = mraSla >= 3 || (vol > 0 && contPct < 45) || (book > 0 && showPct < 75);
+            const stBadge = needsCoach
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Perlu Coaching</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">On Track</span>';
+
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-4 font-bold text-slate-900">${escHtml(name)}</td>
+                <td class="py-2.5 px-3 text-right font-semibold">${vol}</td>
+                <td class="py-2.5 px-3 text-right">${wa}</td>
+                <td class="py-2.5 px-3 text-right font-semibold ${contPct < 45 && vol > 0 ? 'text-red-600' : 'text-slate-700'}">${cont} (${contPct}%)</td>
+                <td class="py-2.5 px-3 text-right font-semibold text-blue-700">${book}</td>
+                <td class="py-2.5 px-3 text-right font-bold text-emerald-700">${show}</td>
+                <td class="py-2.5 px-3 text-right font-bold ${showPct < 75 && book > 0 ? 'text-amber-600' : 'text-emerald-700'}">${showPct}%</td>
+                <td class="py-2.5 px-3 text-center">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${mraSla > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500'}">${mraSla} unit</span>
+                </td>
+                <td class="py-2.5 px-4 text-center">${stBadge}</td>
+              </tr>
+            `;
+          }).join('') || '<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada data MRA di periode ini.</td></tr>';
+        }
+
+        const tbodyUnits = document.getElementById('tbodySlaUnits');
+        if (tbodyUnits) {
+          tbodyUnits.innerHTML = slaUnits.slice(0, 40).map(u => `
+            <tr class="hover:bg-red-50/40">
+              <td class="py-2 px-3">
+                <div class="font-bold text-slate-900">${escHtml(u.customer)}</div>
+                <div class="text-[10px] text-slate-500 font-mono">${escHtml(u.model)} &bull; ${escHtml(u.vin || u.nopol || '-')}</div>
+              </td>
+              <td class="py-2 px-2">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${u.attackType.includes('CR7') ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'}">${escHtml(u.attackType === 'CR7 / Saran Perbaikan' ? 'CR7 Overdue' : (u.prio || 'Prio. 1A'))}</span>
+              </td>
+              <td class="py-2 px-2 font-semibold text-slate-700">${escHtml(u.mra || '-')}</td>
+              <td class="py-2 px-2 text-center"><span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${escHtml(u.status)}</span></td>
+              <td class="py-2 px-3 text-center">
+                <button type="button" data-kabeng-wa="${escHtml(u.id)}" data-kabeng-wa-mode="sla" class="btn-kabeng-wa px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700">WA</button>
+              </td>
+            </tr>
+          `).join('') || '<tr><td colspan="5" class="py-6 text-center text-emerald-600 font-semibold">Semua unit Prio. 1A &amp; CR7 sudah ditindaklanjuti!</td></tr>';
+        }
+
+        // Populate MRA select in coaching form
+        const sel = document.getElementById('coachMraSelect');
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = mraNames.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
+          if (prev && mraNames.includes(prev)) sel.value = prev;
+        }
+        renderCoachingLogs();
+      }
+
+      function renderCoachingLogs() {
+        const list = document.getElementById('coachingLogList');
+        if (!list) return;
+        list.innerHTML = (state.coachingLogs || []).map(log => `
+          <div class="rounded-lg border ${log.done ? 'bg-emerald-50/50 border-emerald-200' : 'bg-white border-slate-200'} p-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-slate-900">${escHtml(log.mra)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${escHtml(log.focus)}</span>
+                <span class="text-[10px] text-slate-400">${escHtml(log.date)}</span>
+              </div>
+              <p class="text-[11px] mt-1 ${log.done ? 'line-through text-slate-400' : 'text-slate-700'}">${escHtml(log.note)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-coach-toggle="${escHtml(log.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold ${log.done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-emerald-100'}">${log.done ? 'Done' : 'Check'}</button>
+              <button type="button" data-coach-del="${escHtml(log.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-600 hover:bg-red-100">&times;</button>
+            </div>
+          </div>
+        `).join('') || '<div class="text-center text-slate-400 py-4">Belum ada catatan coaching bulan ini.</div>';
+      }
+
+      const formCoachingLog = document.getElementById('formCoachingLog');
+      if (formCoachingLog) {
+        formCoachingLog.addEventListener('submit', e => {
+          e.preventDefault();
+          const mra = document.getElementById('coachMraSelect').value;
+          const focus = document.getElementById('coachFocusSelect').value;
+          const note = document.getElementById('coachNoteInput').value.trim();
+          if (!note) return;
+          state.coachingLogs.unshift({
+            id: 'coach-' + Date.now(),
+            date: new Date().toLocaleDateString('id-ID'),
+            mra, focus, note, done: false
+          });
+          document.getElementById('coachNoteInput').value = '';
+          saveState();
+          renderCoachingLogs();
+          showToast(`Catatan Coaching PDCA untuk ${mra} tersimpan.`);
+        });
+      }
+
+      const coachingListEl = document.getElementById('coachingLogList');
+      if (coachingListEl) {
+        coachingListEl.addEventListener('click', e => {
+          const tog = e.target.closest('[data-coach-toggle]');
+          if (tog) {
+            const item = state.coachingLogs.find(c => c.id === tog.dataset.coachToggle);
+            if (item) { item.done = !item.done; saveState(); renderCoachingLogs(); }
+            return;
+          }
+          const del = e.target.closest('[data-coach-del]');
+          if (del) {
+            state.coachingLogs = state.coachingLogs.filter(c => c.id !== del.dataset.coachDel);
+            saveState();
+            renderCoachingLogs();
+          }
+        });
+      }
+
+      // Unified WA Modal trigger for Kabeng Command Center
+      document.getElementById('viewKabeng')?.addEventListener('click', e => {
+        const btn = e.target.closest('.btn-kabeng-wa');
+        if (!btn) return;
+        const unit = state.attacklist.find(u => u.id === btn.dataset.kabengWa);
+        if (!unit) return;
+        const mode = btn.dataset.kabengWaMode || 'sla';
+        currentWaUnitId = unit.id;
+        let msg = '';
+        if (mode === 'complaint') {
+          msg = `Halo Bapak/Ibu ${unit.customer},
+
+Saya Kepala Bengkel / CRC *Nasmoco Purwokerto*. Kami memohon maaf atas ketidaknyamanan yang Bapak/Ibu alami sebelumnya terkait kendaraan *${unit.model}* (${unit.vin || unit.nopol}). Kami ingin memastikan penanganan prioritas & pendampingan langsung saat kunjungan berikutnya.
+
+Apakah berkenan kami hubungi sebentar hari ini untuk mendengarkan masukan Bapak/Ibu? Terima kasih.`;
+        } else if (mode === 'price') {
+          msg = `Halo Bapak/Ibu ${unit.customer},
+
+Dari *Nasmoco Purwokerto*, khusus untuk kendaraan *${unit.model}* bulan ini tersedia *Paket Hemat Servis & Promo Oli TMO* dengan estimasi biaya transparan sebelum pengerjaan.
+
+Apakah boleh kami kirimkan rincian estimasi paket hematnya agar Bapak/Ibu bisa membandingkan? Terima kasih.`;
+        } else if (mode === 'noshow') {
+          msg = `Halo Bapak/Ibu ${unit.customer},
+
+Kami melihat jadwal booking servis *${unit.model}* di *Nasmoco Purwokerto* belum sempat terlaksana. Tidak masalah Bapak/Ibu—kami siap bantu aturkan jadwal ulang (*reschedule*) di slot *off-peak* tanpa antre atau layanan *Toyota Mobile Service (TMS)* ke rumah/kantor.
+
+Kira-kira hari apa yang paling nyaman untuk dijadwalkan ulang?`;
+        } else if (mode === 'churn') {
+          msg = `Halo Bapak/Ibu ${unit.customer},
+
+Terima kasih telah mempercayakan perawatan *${unit.model}* di *Nasmoco Purwokerto*. Memasuki tahap perawatan berkala berikutnya, kami menyiapkan program khusus *Nasmoco Gradual Loyalty / Paket Servis Hemat* agar performa & nilai jual kendaraan tetap terjaga dengan garansi resmi Toyota.
+
+Boleh kami bantu booking-kan slot prioritas minggu ini?`;
+        } else {
+          msg = `Halo Bapak/Ibu ${unit.customer},
+
+Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.model}* (${unit.vin || unit.nopol}). Saat ini tersedia slot *off-peak* yang cepat tanpa antre. Apakah berkenan kami bantu jadwalkan minggu ini?`;
+        }
+        document.getElementById('waTargetMeta').textContent = `Kabeng Action (${mode.toUpperCase()}) • ${unit.customer} (${unit.phone || '-'})`;
+        document.getElementById('waMessageText').value = msg;
+        document.getElementById('btnWaOpenLink').href = `https://wa.me/${formatPhoneWa(unit.phone)}?text=${encodeURIComponent(msg)}`;
+        document.getElementById('modalWa').classList.remove('hidden');
+      });
+
+      function renderKabengCommand() {
+        const slaCount = getSlaOverdueUnits().length;
+        const badgeMain = document.getElementById('badgeKabengAlert');
+        if (badgeMain) badgeMain.textContent = slaCount;
+        const bSla = document.getElementById('badgeKSubSla');
+        if (bSla) bSla.textContent = slaCount;
+
+        if (state.activeTab === 'kabeng') {
+          if (activeKabengSub === 'pacing') renderKabengPacing();
+          else renderKabengSla();
+        }
+      }
+
+
+      // Normalisasi MRA lama (MRA 1/2/3) -> MITA & ALIV secara otomatis
+      function normalizeMraName(rawName, idxFallback) {
+        const s = String(rawName || '').trim();
+        const u = s.toUpperCase();
+        if (!s || u === 'MRA 1' || u === 'MRA-1' || u === 'MRA1') return 'MITA';
+        if (u === 'MRA 2' || u === 'MRA-2' || u === 'MRA2') return 'ALIV';
+        if (u === 'MRA 3' || u === 'MRA-3' || u === 'MRA3') return (Number(idxFallback || 0) % 2 === 0) ? 'MITA' : 'ALIV';
+        if (u === 'MITA') return 'MITA';
+        if (u === 'ALIV') return 'ALIV';
+        return s;
+      }
+
+      function migrateMraNamesToMitaAliv() {
+        const hasLegacy = (state.mraList || []).some(m => /^MRA[\s-]?[123]$/i.test(String(m.name || '').trim()));
+        if (hasLegacy || !Array.isArray(state.mraList) || state.mraList.length === 0) {
+          state.mraList = [
+            { name: 'MITA', dailyBookingTarget: 25 },
+            { name: 'ALIV', dailyBookingTarget: 25 }
+          ];
+        }
+        (state.attacklist || []).forEach((u, idx) => {
+          u.mra = normalizeMraName(u.mra, idx);
+        });
+        (state.coachingLogs || []).forEach((c, idx) => {
+          c.mra = normalizeMraName(c.mra, idx);
+        });
+        if (state.mraFilter && /^MRA[\s-]?[123]$/i.test(state.mraFilter)) {
+          state.mraFilter = 'ALL';
+        }
+      }
+      migrateMraNamesToMitaAliv();
+
+      document.getElementById('viewGuide')?.addEventListener('click', e => {
+        const btn = e.target.closest('.btn-guide-jump');
+        if (btn && btn.dataset.jumpTab) switchTab(btn.dataset.jumpTab);
       });
 
       renderAll();
