@@ -1039,7 +1039,7 @@
           </div>
 
           <button id="btnQuickNearExp" type="button" class="ml-auto px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white hover:bg-emerald-900 font-bold text-[11px] transition">
-            Fokus Prio. 1A (Early)
+            Fokus Prio. 1A (CFAM)
           </button>
         </div>
       </div>
@@ -1659,7 +1659,7 @@
             </div>
             <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
               <li>Pada tab <strong>T-CARE Same Outlet</strong>, pantau <em>PM Rate Annual vs Cumulative</em> dan klik rasio merah / <strong>DEFISIT &rarr;</strong> untuk langsung menyaring VIN yang paling berdampak ke target 91%.</li>
-              <li>Gunakan tombol <strong>Fokus Prio. 1A (Early)</strong> untuk mengamankan pelanggan yang belum telat, lalu lanjutkan ke <strong>Prio. 1B (Punctual)</strong> dan <strong>Prio. 2–3 (Telat)</strong> (hanya unit aktif DEC &le; 36 bulan yang tampil).</li>
+              <li>Gunakan tombol <strong>Fokus Prio. 1A (CFAM)</strong> untuk mengamankan pelanggan yang belum telat, lalu lanjutkan ke <strong>Prio. 1B (Punctual)</strong> dan <strong>Prio. 2–3 (Telat)</strong> (hanya unit aktif DEC &le; 36 bulan yang tampil).</li>
               <li>MRA cukup mengisi tanggal pada kolom <strong>WA Blast s/d Contacted</strong> serta <strong>Alasan Belum Masuk (Verbatim)</strong>. Kolom <em>Booking, Show, dan CAI</em> dikunci 100% dari data DMS.</li>
             </ul>
           </div>
@@ -3721,14 +3721,91 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }).join('');
       }
 
+      // === ENGINE ATTACKLIST & PRIORITAS 100% IDENTIK EVALUASI T-CARE CFAM (index 11) ===
+      function determineCfamPriority(sisaSvc, expYear) {
+        if (sisaSvc <= 0) return 'Selesai';
+        if (expYear <= 2026) return sisaSvc <= 2 ? 'Prio. 1B' : 'Prio. 2';
+        if (expYear === 2027) {
+          if (sisaSvc <= 2) return 'Prio. 1A';
+          if (sisaSvc <= 4) return 'Prio. 1B';
+          return 'Prio. 3';
+        }
+        return sisaSvc <= 4 ? 'Prio. 1A' : 'Prio. 1B';
+      }
+
+      function computeCfamAttacklistMeta(item) {
+        const stageLabels = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH'];
+        const stageOffsets = [1, 6, 12, 18, 24, 30, 36];
+        const parts = String(state.period || '2026-12').split('-');
+        const evalY = Number(parts[0]) || 2026;
+        const evalM = (Number(parts[1]) || 12) - 1;
+        const evalYM = evalY * 12 + evalM;
+
+        const decDt = parseDecDate(item.decDate);
+        const decYM = decDt ? (decDt.getFullYear() * 12 + decDt.getMonth()) : 0;
+        const ageMonths = decYM > 0 ? (evalYM - decYM) : 18;
+
+        // Hitung sDoneMask dari data live CFAM atau svcHist lokal
+        let sDoneMask = 0;
+        if (typeof item.sDoneMask === 'number') {
+          sDoneMask = item.sDoneMask;
+        } else if (Array.isArray(item.svcHist) && item.svcHist.length === 7) {
+          item.svcHist.forEach((v, idx) => { if (v === 'done') sDoneMask |= (1 << idx); });
+        } else {
+          // Estimasi wajar untuk data upload manual tanpa kolom 1st-7th
+          const estDoneCount = Math.max(0, Math.min(6, Math.floor(ageMonths / 6)));
+          for (let s = 0; s < estDoneCount; s++) sDoneMask |= (1 << s);
+        }
+
+        let lastDoneStageIdx = -1;
+        let doneCount = 0;
+        for (let s = 0; s < 7; s++) {
+          if ((sDoneMask & (1 << s)) !== 0) {
+            lastDoneStageIdx = s;
+            doneCount++;
+          }
+        }
+
+        let nextStageIdx = (lastDoneStageIdx === -1) ? 0 : (lastDoneStageIdx + 1);
+        if (nextStageIdx >= 7) nextStageIdx = -1;
+
+        const sisaSvc = Math.max(0, 7 - doneCount);
+        const expYear = decYM > 0 ? (Math.floor(decYM / 12) + 3) : 2027;
+        const prio = determineCfamPriority(sisaSvc, expYear);
+
+        let dueStatus = 'Pipeline';
+        let dueYM = 0;
+        if (decYM > 0 && ageMonths > 36) {
+          dueStatus = 'Expired';
+        } else if (decYM > 0 && ageMonths >= 33 && ageMonths <= 36 && nextStageIdx !== -1) {
+          dueStatus = 'Near Expired';
+        } else if (nextStageIdx !== -1 && decYM > 0) {
+          dueYM = decYM + stageOffsets[nextStageIdx];
+          if (dueYM < evalYM) dueStatus = 'Overdue';
+          else if (dueYM === evalYM) dueStatus = 'Bulan Ini';
+          else if (dueYM === evalYM + 1) dueStatus = 'M+1';
+          else if (dueYM === evalYM + 2) dueStatus = 'M+2';
+          else dueStatus = 'Pipeline';
+        } else if (nextStageIdx === -1) {
+          dueStatus = 'Selesai';
+        }
+
+        return {
+          nextStageIdx,
+          stageLabel: nextStageIdx !== -1 ? stageLabels[nextStageIdx] : '7TH',
+          sDoneMask,
+          doneCount,
+          sisaSvc,
+          expYear,
+          prio,
+          dueStatus,
+          ageMonths
+        };
+      }
+
       function getTcareStage(item) {
         if (item.tcareStage) return item.tcareStage;
-        const raw = String(item.serviceType || '').toUpperCase();
-        const m = raw.match(/(1ST|2ND|3RD|4TH|5TH|6TH|7TH)/);
-        if (m) return m[1];
-        const stages = ['2ND', '3RD', '4TH', '5TH', '6TH', '7TH'];
-        const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-        return stages[hash % stages.length];
+        return computeCfamAttacklistMeta(item).stageLabel;
       }
 
       function formatDisplayDate(raw, fallback) {
@@ -3770,41 +3847,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       function getTcareDueStatus(item) {
-        const age = getDecAgeMonths(item);
-        // Aktif T-CARE maksimal 36 bulan dari DEC (misal Des 2026 -> start DEC Des 2023; >36 bln = Expired)
-        if (age > 36) return 'Expired';
-        if (age >= 33) return 'Near Expired';
-        if (item.tcareDueStatus && item.tcareDueStatus !== 'Expired') return item.tcareDueStatus;
-        if (String(item.klasifikasi || '').toLowerCase().includes('telat')) return 'Overdue';
-        const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-        const mod = hash % 4;
-        if (mod === 0 || mod === 1) return 'Bulan Ini';
-        if (mod === 2) return 'M+1';
-        return 'M+2';
+        return computeCfamAttacklistMeta(item).dueStatus;
       }
 
-      // Definisi Prioritas resmi sesuai arahan:
-      // Prio. 1A = Early | Prio. 1B = Punctual (Tepat Waktu) | Prio. 2 = Telat | Prio. 3 = Telat >2 Bln
+      // Prioritas resmi CFAM (Matriks Sisa Servis x Tahun Expired) identik index (11).html
       function getTcarePrio(item) {
-        const klas = String(item.klasifikasi || '').toLowerCase();
-        const punct = String(item.punctualStatus || '').toLowerCase();
-        if (punct.includes('early') || klas.includes('early')) return 'Prio. 1A';
-        if (klas.includes('telat') || punct.includes('late') || punct.includes('overdue')) {
-          const age = getDecAgeMonths(item);
-          return age >= 24 ? 'Prio. 3' : 'Prio. 2';
-        }
-        if (punct.includes('punctual') || klas.includes('tepat waktu')) {
-          const hash = String(item.id || '0').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-          return (hash % 4 === 0) ? 'Prio. 1A' : 'Prio. 1B';
-        }
-        return 'Prio. 1B';
+        return computeCfamAttacklistMeta(item).prio;
       }
 
       function getTcarePrioLabel(p) {
-        if (p === 'Prio. 1A') return 'Prio. 1A (Early)';
-        if (p === 'Prio. 1B') return 'Prio. 1B (Punctual)';
-        if (p === 'Prio. 2') return 'Prio. 2 (Telat)';
-        return 'Prio. 3 (Telat)';
+        return p || 'Prio. 1B';
       }
 
       function getTcareProgramType(item) {
@@ -3874,7 +3926,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const prio1aCount = activeOnly.filter(i => getTcarePrio(i) === 'Prio. 1A').length;
         const prio1bCount = activeOnly.filter(i => getTcarePrio(i) === 'Prio. 1B').length;
         document.getElementById('tcareNearExpSummary').textContent =
-          `Aktif (DEC ≤36 Bln): ${activeOnly.length} unit (${expiredHidden} expired >36 bln disembunyikan) • Prio. 1A (Early): ${prio1aCount} • Prio. 1B (Punctual): ${prio1bCount}.`;
+          `Aktif (DEC ≤36 Bln): ${activeOnly.length} unit (${expiredHidden} expired >36 bln disembunyikan) • Prio. 1A: ${prio1aCount} • Prio. 1B: ${prio1bCount}.`;
 
         // Render Grafik Tren Retensi Servis Berkala (1st s/d 7th Service)
         const stages7 = TCARE_PM_RATES.slice(0, 7);
