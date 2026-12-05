@@ -3291,7 +3291,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('unitKlasifikasi').value = unit ? unit.klasifikasi : 'Tepat Waktu';
         document.getElementById('unitServiceType').value = unit ? unit.serviceType : '';
         document.getElementById('unitMra').value = unit ? unit.mra : (state.mraList[0] ? state.mraList[0].name : 'MRA 1');
-        document.getElementById('unitStatus').value = unit ? unit.status : 'Belum Dihubungi';
+        const statusSel = document.getElementById('unitStatus');
+        const isDmsLocked = unit && (STATUS_RANK[unit.status] || 0) >= 5;
+        statusSel.disabled = !!isDmsLocked;
+        statusSel.value = isDmsLocked ? 'Contacted' : (unit ? unit.status : 'Belum Dihubungi');
         document.getElementById('unitNoWo').value = unit ? (unit.noWo || '') : '';
         document.getElementById('unitReason').value = unit ? (unit.reason || '') : '';
         document.getElementById('unitNotes').value = unit ? (unit.notes || '') : '';
@@ -3659,6 +3662,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           if (!unit) return;
           unit.reason = reasonSel.value;
           saveState();
+          mirrorToJumpSheet('upsertUnit', unit);
           renderFunnel();
           showToast(`Reason Not CAI diperbarui (${unit.customer}).`, 'info');
           return;
@@ -3679,26 +3683,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           renderExecution();
           return;
         }
-        const stampBtn = e.target.closest('.btn-stamp-date');
-        if (stampBtn) {
-          const unit = state.attacklist.find(u => u.id === stampBtn.dataset.stampId);
-          if (!unit) return;
-          const targetRank = Number(stampBtn.dataset.stampRank);
-          const fieldKey = stampBtn.dataset.stampField;
-          const currentRank = STATUS_RANK[unit.status] || 0;
-          if (currentRank >= targetRank) {
-            // Toggle off to previous stage
-            unit.status = STATUS_ORDER[Math.max(0, targetRank - 1)];
-            unit[fieldKey] = '';
-          } else {
-            unit.status = STATUS_ORDER[targetRank];
-            unit[fieldKey] = '05/12/2026';
-          }
-          saveState();
-          renderAll();
-          showToast(`${unit.customer}: ${unit.status}`);
-          return;
-        }
+
         const waBtn = e.target.closest('.btn-wa-unit');
         if (waBtn) { openWaModal(waBtn.dataset.waId); return; }
         const editBtn = e.target.closest('.btn-edit-unit');
@@ -3729,9 +3714,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       document.getElementById('formUnit').addEventListener('submit', e => {
         e.preventDefault();
         const id = document.getElementById('unitId').value;
+        const existing = id ? state.attacklist.find(u => u.id === id) : null;
+        const isDmsLocked = existing && (STATUS_RANK[existing.status] || 0) >= 5;
         const payload = {
+          ...(existing || {}),
           id: id || ('u_' + Date.now()),
-          period: state.period,
+          period: existing ? existing.period : state.period,
           customer: document.getElementById('unitCustomer').value.trim().toUpperCase(),
           phone: document.getElementById('unitPhone').value.trim(),
           vin: document.getElementById('unitVin').value.trim().toUpperCase(),
@@ -3741,8 +3729,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           klasifikasi: document.getElementById('unitKlasifikasi').value,
           serviceType: document.getElementById('unitServiceType').value.trim() || 'SBE',
           mra: document.getElementById('unitMra').value,
-          status: document.getElementById('unitStatus').value,
-          noWo: document.getElementById('unitNoWo').value.trim(),
+          status: isDmsLocked ? existing.status : (document.getElementById('unitStatus').value || 'Belum Dihubungi'),
+          noWo: isDmsLocked ? (existing.noWo || '') : '',
           reason: document.getElementById('unitReason').value,
           notes: document.getElementById('unitNotes').value.trim()
         };
@@ -3755,6 +3743,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           showToast(`${payload.customer} ditambahkan ke ${payload.attackType}.`);
         }
         saveState();
+        mirrorToJumpSheet('upsertUnit', payload);
         closeUnitModal();
         renderAll();
       });
@@ -4172,9 +4161,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
         });
 
+        const touchedUnits = periodAttack.filter(u => (STATUS_RANK[u.status] || 0) >= 5);
+        if (touchedUnits.length > 0) {
+          mirrorToJumpSheet('batchUpload', touchedUnits.slice(0, 200));
+        }
         saveState();
         renderAll();
-        showToast(`Auto-Lookup selesai: ${updatedCai} unit CAI (No WO), ${updatedShow} Show, ${updatedBooking} Booking diperbarui otomatis!`);
+        showToast(`Auto-Lookup selesai: ${updatedCai} unit CAI (No WO), ${updatedShow} Show, ${updatedBooking} Booking diperbarui & disinkronkan!`);
       }
 
       document.querySelectorAll('.dms-subtab').forEach(btn => {
@@ -4356,6 +4349,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       ];
 
       async function runTcareCfamSync() {
+        await fetchLiveTCarePmRate();
         const cfamUrl = (document.getElementById('tcareCfamUrl') ? document.getElementById('tcareCfamUrl').value : '').trim() || `${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=syncTCare`;
         let records = TCARE_CFAM_SAMPLE_SYNC;
         if (cfamUrl && cfamUrl.startsWith('https://')) {
@@ -4464,26 +4458,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         showToast(val ? 'Auto-Mirror Live ke Job Sheet Purwokerto aktif!' : 'Auto-Mirror dinonaktifkan (mode lokal).', val ? 'success' : 'info');
       });
 
-      // Mirror unit updates automatically on table interactions & form submissions
-      document.getElementById('tbodyAttacklist').addEventListener('click', e => {
-        const stampBtn = e.target.closest('.btn-stamp-date');
-        if (stampBtn) {
-          const unit = state.attacklist.find(u => u.id === stampBtn.dataset.stampId);
-          if (unit) mirrorToJumpSheet('upsertUnit', unit);
-        }
-      });
-      document.getElementById('tbodyAttacklist').addEventListener('change', e => {
-        const el = e.target.closest('.inline-wo-input, .inline-reason-select');
-        if (el) {
-          const id = el.dataset.woId || el.dataset.reasonId;
-          const unit = state.attacklist.find(u => u.id === id);
-          if (unit) mirrorToJumpSheet('upsertUnit', unit);
-        }
-      });
-      document.getElementById('formUnit').addEventListener('submit', () => {
-        const top = state.attacklist[0];
-        if (top) mirrorToJumpSheet('upsertUnit', top);
-      });
+
 
       updateMirrorBadge();
       // ===================== COLLAPSIBLE SIDEBAR TOGGLE =====================
@@ -4540,9 +4515,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return false;
       }
 
-      document.getElementById('btnSyncTcareCfam').addEventListener('click', () => {
-        fetchLiveTCarePmRate();
-      });
+
 
       // ===================== 100% LIVE READ DARI JOB SHEET PURWOKERTO =====================
       async function loadLiveJobSheetData() {
@@ -4555,6 +4528,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
             // Replace dummy rows with 100% real Job Sheet rows (preserving exact Bulan/Tahun from sheet!)
             state.attacklist = json.attacklist;
+            // Sync MRA PIC list from live sheet data
+            const livePics = [...new Set(json.attacklist.map(u => u.mra).filter(Boolean))];
+            livePics.forEach(pic => {
+              if (!state.mraList.some(m => m.name === pic)) {
+                state.mraList.push({ name: pic, dailyBookingTarget: 15 });
+              }
+            });
             // If active period has 0 rows in Job Sheet, auto-switch to latest period that has real data (e.g. 2026-11)
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
             if (!hasCurrent && json.latestPeriod) {
