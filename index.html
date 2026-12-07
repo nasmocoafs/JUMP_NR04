@@ -2268,7 +2268,7 @@
         '2026-12': { cpus: 1486, sbe: 892, gr: 594, psdnM: 797.1, revM: 2743.3, partM: 1194.1 }
       };
 
-      const HISTORICAL_DATA_PENDUKUNG = [
+      let HISTORICAL_DATA_PENDUKUNG = [
         { ym: '2026-03', bulan: 'Maret 2026', wip: 102, nonBook: 63.8, tcare: 60.6, nonPpm: 72.5, cr7: 5.0, lub: 5.0, program: 5.0 },
         { ym: '2026-04', bulan: 'April 2026', wip: 97, nonBook: 42.9, tcare: 23.9, nonPpm: 19.8, cr7: 5.0, lub: 8.9, program: 5.0 },
         { ym: '2026-05', bulan: 'Mei 2026', wip: 149, nonBook: 44.7, tcare: 23.1, nonPpm: 13.6, cr7: 32.8, lub: 10.9, program: 5.0 },
@@ -3243,7 +3243,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         // Historical reference
         document.getElementById('tbodyHistoricalRef').innerHTML = HISTORICAL_DATA_PENDUKUNG.map(h => `
           <tr class="hover:bg-slate-50/80 ${h.bulan.includes('Desember') ? 'bg-red-50/50 font-semibold' : ''}">
-            <td class="py-2 pr-2 text-slate-800">${escHtml(h.bulan)}</td>
+            <td class="py-2 pr-2 text-slate-800">${escHtml(h.bulan)}${h.totalAttack > 0 ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">${h.totalAttack.toLocaleString('id-ID')} unit / ${h.actualCai} CAI</span>` : ''}</td>
             <td class="py-2 px-2 text-right">${h.wip}</td>
             <td class="py-2 px-2 text-right">${h.nonBook.toFixed(1)}%</td>
             <td class="py-2 px-2 text-right text-red-700">${h.tcare.toFixed(1)}%</td>
@@ -4436,6 +4436,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         state.execPage = 1;
         saveState();
         renderAll();
+        loadHistoryPeriodOnDemand(state.period);
       });
 
       document.getElementById('globalMraFilter').addEventListener('change', e => {
@@ -7640,7 +7641,85 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
 
       try { switchTab(state.activeTab || 'monitoring'); } catch (e) { console.warn(e); }
       setTimeout(enhanceAllTablesWithSortAndFilter, 120);
+
+      // =========================================================================
+      // LIVE SYNC HISTORY JUMP PURWOKERTO (SUMMARY_BULANAN + ARSIP PER BULAN)
+      // =========================================================================
+      const loadedHistoryPeriods = new Set();
+
+      async function fetchLiveHistorySummary() {
+        try {
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=history`);
+          if (!resp.ok) return;
+          const json = await resp.json();
+          if (json && json.status === 'ok' && Array.isArray(json.data) && json.data.length > 0) {
+            const monthNumMap = { januari:'01', februari:'02', maret:'03', april:'04', mei:'05', juni:'06', juli:'07', agustus:'08', september:'09', oktober:'10', november:'11', desember:'12' };
+            const toPctVal = v => {
+              const n = Number(v) || 0;
+              return n > 0 && n <= 1.5 ? Math.round(n * 1000) / 10 : Math.round(n * 10) / 10;
+            };
+            const mapped = json.data.map(r => {
+              const bln = String(r.Bulan || '').trim();
+              const thn = String(r.Tahun || '2026').trim();
+              const mm = monthNumMap[bln.toLowerCase()] || '01';
+              return {
+                ym: `${thn}-${mm}`,
+                bulan: `${bln} ${thn}`,
+                wip: Number(r.WIP) || 0,
+                nonBook: toPctVal(r.Non_Booking_Ratio),
+                tcare: toPctVal(r.CAI_Rate_TCARE),
+                nonPpm: toPctVal(r.CAI_Rate_NonPPM),
+                cr7: toPctVal(r.CAI_Rate_CR7),
+                lub: toPctVal(r.CAI_Rate_Lub),
+                program: toPctVal(r.CAI_Rate_Program),
+                totalAttack: Number(r.Total_Attacklist) || 0,
+                actualCai: Number(r.Actual_CAI) || 0
+              };
+            });
+            if (mapped.length > 0) {
+              HISTORICAL_DATA_PENDUKUNG = mapped;
+              if (state.activeTab === 'planning') renderPlanning();
+            }
+          }
+        } catch (e) {
+          console.warn('History summary sync warning:', e);
+        }
+      }
+
+      async function loadHistoryPeriodOnDemand(targetPeriod) {
+        if (!targetPeriod || loadedHistoryPeriods.has(targetPeriod)) return;
+        const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod).length;
+        if (alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
+
+        showToast(`Memuat arsip History JUMP untuk periode ${targetPeriod}...`, 'info');
+        try {
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}`);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'ok' && Array.isArray(json.attacklist) && json.attacklist.length > 0) {
+            const normRows = json.attacklist.map((u, idx) => ({
+              ...u,
+              mra: typeof normalizeMraName === 'function' ? normalizeMraName(u.mra, idx) : u.mra
+            }));
+            // Replace dummy/old entries for that historical period
+            state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod).concat(normRows);
+            deduplicateStateAttacklist();
+            loadedHistoryPeriods.add(targetPeriod);
+            saveState();
+            renderAll();
+            showToast(`Arsip History JUMP (${targetPeriod}) termuat: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
+          } else {
+            loadedHistoryPeriods.add(targetPeriod);
+            showToast(`Belum ada baris detail di History JUMP untuk periode ${targetPeriod}.`, 'info');
+          }
+        } catch (err) {
+          console.warn('Load history period error:', err);
+          showToast(`Gagal memuat arsip ${targetPeriod}. Pastikan Code.gs terbaru sudah di-deploy.`, 'error');
+        }
+      }
+
       loadLiveJobSheetData();
+      setTimeout(() => { fetchLiveHistorySummary(); }, 900);
       setTimeout(() => { fetchLiveTCarePmRate(); }, 600);
     })();
   </script>
