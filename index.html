@@ -7708,6 +7708,8 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
             saveState();
             renderAll();
             showToast(`Arsip History JUMP (${targetPeriod}) termuat: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
+          } else if (json && !Array.isArray(json.attacklist)) {
+            showToast(`Code.gs versi terbaru belum di-deploy! Di Apps Script klik Deploy → Manage deployments → New Version.`, 'error');
           } else {
             loadedHistoryPeriods.add(targetPeriod);
             showToast(`Belum ada baris detail di History JUMP untuk periode ${targetPeriod}.`, 'info');
@@ -7719,7 +7721,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       }
 
       loadLiveJobSheetData();
-      setTimeout(() => { fetchLiveHistorySummary(); }, 900);
+      setTimeout(() => { fetchLiveHistorySummary(); if (state.period && state.period < '2026-12') loadHistoryPeriodOnDemand(state.period); }, 900);
       setTimeout(() => { fetchLiveTCarePmRate(); }, 600);
     })();
   </script>
