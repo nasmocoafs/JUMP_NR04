@@ -7679,6 +7679,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
             if (mapped.length > 0) {
               HISTORICAL_DATA_PENDUKUNG = mapped;
               if (state.activeTab === 'planning') renderPlanning();
+              prefetchFilledHistoryMonths();
             }
           }
         } catch (e) {
@@ -7686,38 +7687,81 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         }
       }
 
-      async function loadHistoryPeriodOnDemand(targetPeriod) {
+      const historyInFlight = new Map();
+
+      function applyLoadedHistoryRows(targetPeriod, normRows, silent) {
+        state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod).concat(normRows);
+        deduplicateStateAttacklist();
+        loadedHistoryPeriods.add(targetPeriod);
+        try { sessionStorage.setItem('jump_hist_p_' + targetPeriod, JSON.stringify(normRows)); } catch (e) {}
+        if (state.period === targetPeriod) {
+          renderAll();
+          if (!silent) showToast(`Arsip ${targetPeriod} siap: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
+        }
+      }
+
+      async function loadHistoryPeriodOnDemand(targetPeriod, silent) {
         if (!targetPeriod || loadedHistoryPeriods.has(targetPeriod)) return;
         const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod).length;
         if (alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
 
-        showToast(`Memuat arsip History JUMP untuk periode ${targetPeriod}...`, 'info');
+        // 1. Cek sessionStorage cache terlebih dahulu -> 0 ms INSTAN!
         try {
-          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}`);
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const json = await resp.json();
-          if (json && json.status === 'ok' && Array.isArray(json.attacklist) && json.attacklist.length > 0) {
-            const normRows = json.attacklist.map((u, idx) => ({
-              ...u,
-              mra: typeof normalizeMraName === 'function' ? normalizeMraName(u.mra, idx) : u.mra
-            }));
-            // Replace dummy/old entries for that historical period
-            state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod).concat(normRows);
-            deduplicateStateAttacklist();
-            loadedHistoryPeriods.add(targetPeriod);
-            saveState();
-            renderAll();
-            showToast(`Arsip History JUMP (${targetPeriod}) termuat: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
-          } else if (json && !Array.isArray(json.attacklist)) {
-            showToast(`Code.gs versi terbaru belum di-deploy! Di Apps Script klik Deploy → Manage deployments → New Version.`, 'error');
-          } else {
-            loadedHistoryPeriods.add(targetPeriod);
-            showToast(`Belum ada baris detail di History JUMP untuk periode ${targetPeriod}.`, 'info');
+          const cached = sessionStorage.getItem('jump_hist_p_' + targetPeriod);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              applyLoadedHistoryRows(targetPeriod, parsed, silent);
+              return;
+            }
           }
-        } catch (err) {
-          console.warn('Load history period error:', err);
-          showToast(`Gagal memuat arsip ${targetPeriod}. Pastikan Code.gs terbaru sudah di-deploy.`, 'error');
+        } catch (e) {}
+
+        // Jika sudah sedang di-prefetch di latar belakang, tunggu promise yang sama (anti-dobel fetch)
+        if (historyInFlight.has(targetPeriod)) {
+          if (!silent) showToast(`Menyelesaikan muatan arsip ${targetPeriod}...`, 'info');
+          await historyInFlight.get(targetPeriod);
+          if (state.period === targetPeriod) renderAll();
+          return;
         }
+
+        if (!silent) showToast(`Memuat arsip History JUMP (${targetPeriod})...`, 'info');
+        const reqPromise = (async () => {
+          try {
+            const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}`);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const json = await resp.json();
+            if (json && json.status === 'ok' && Array.isArray(json.attacklist) && json.attacklist.length > 0) {
+              const normRows = json.attacklist.map((u, idx) => ({
+                ...u,
+                mra: typeof normalizeMraName === 'function' ? normalizeMraName(u.mra, idx) : u.mra
+              }));
+              applyLoadedHistoryRows(targetPeriod, normRows, silent);
+            } else if (json && !Array.isArray(json.attacklist)) {
+              if (!silent) showToast(`Code.gs versi terbaru belum di-deploy! Di Apps Script klik Deploy → Manage deployments → New Version.`, 'error');
+            } else {
+              loadedHistoryPeriods.add(targetPeriod);
+              if (!silent) showToast(`Belum ada baris detail di History JUMP untuk periode ${targetPeriod}.`, 'info');
+            }
+          } catch (err) {
+            console.warn('Load history period error:', err);
+            if (!silent) showToast(`Gagal memuat arsip ${targetPeriod}. Pastikan Code.gs terbaru sudah di-deploy.`, 'error');
+          } finally {
+            historyInFlight.delete(targetPeriod);
+          }
+        })();
+        historyInFlight.set(targetPeriod, reqPromise);
+        await reqPromise;
+      }
+
+      // Silent Background Prefetch: otomatis tarik di latar belakang bulan-bulan yg sudah ada datanya di SUMMARY_BULANAN
+      function prefetchFilledHistoryMonths() {
+        const filled = (HISTORICAL_DATA_PENDUKUNG || [])
+          .filter(h => (Number(h.totalAttack) || 0) > 0 && h.ym && h.ym < '2026-12')
+          .map(h => h.ym);
+        filled.forEach((ym, i) => {
+          setTimeout(() => { loadHistoryPeriodOnDemand(ym, true); }, 1200 + i * 1500);
+        });
       }
 
       loadLiveJobSheetData();
