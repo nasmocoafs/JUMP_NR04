@@ -2648,19 +2648,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             }
           },
           dmsSubTab: 'masuk',
-          dmsUnitMasuk: [
-            { no: 1, nopol: 'R-1428-KA', noWo: '2374101', noInv: '20315101', customer: 'YUYUN MUJI LESTARI', vin: 'MHFAA8GS2T0933852', model: 'FORTUNER 2.8 VRZ GR TSS', sa: 'PIM', klp: 'SBE', pekerjaan: 'SERVIS BERKALA 30.000 KM', stat: 'K' },
-            { no: 2, nopol: 'R-1892-BB', noWo: '2374102', noInv: '20315102', customer: 'YUNUS SOESAPTO', vin: 'MHFABAAA3R0026766', model: 'INNOVA ZENIX 2.0 V HV', sa: 'PIM', klp: 'SBE', pekerjaan: 'SERVIS BERKALA 60.000 KM', stat: 'K' },
-            { no: 3, nopol: 'R-1901-GA', noWo: '2374103', noInv: '20315103', customer: 'RICKY FIRMANSYAH', vin: 'JTNGF3DH2J8020540', model: 'ALPHARD 2015 TYPE G', sa: 'SUR', klp: 'GRP', pekerjaan: 'AUDIO R&R (CR7)', stat: 'K' },
-            { no: 4, nopol: 'R-1508-CN', noWo: '2374104', noInv: '20315104', customer: 'DR. NUR EKO HADI SUCIPTO', vin: 'MR2BU3BE2L0005771', model: 'COROLLA ALTIS 1.8 G A/T', sa: 'PIM', klp: 'SBE', pekerjaan: 'SERVIS BERKALA 110.000 KM', stat: 'K' },
-            { no: 5, nopol: 'R-1086-ES', noWo: '2374105', noInv: '20315105', customer: 'PT. NEW RATNA MOTOR', vin: 'MHFA71BYXT0007717', model: 'VELOZ HYBRID', sa: 'PIM', klp: 'SBE', pekerjaan: 'SERVIS BERKALA 10.000 KM', stat: 'S' }
-          ],
-          dmsBooking: [
-            { no: 1, vin: 'MHFAA8GS2T0933852', nopol: 'R-1428-KA', customer: 'YUYUN MUJI LESTARI', kota: 'KAB. BANYUMAS', telepon: '081327881204', model: 'FORTUNER 2.8 VRZ GR TSS', status: 'OKE', tglSvc: '05/12/2026', noOrder: '2374101', tglBook: '03/12/2026' },
-            { no: 2, vin: 'JTNGF3DH2J8020540', nopol: 'R-1901-GA', customer: 'RICKY FIRMANSYAH', kota: 'PURWOKERTO', telepon: '081903445678', model: 'ALPHARD 2015 TYPE G', status: 'BOK', tglSvc: '', noOrder: '', tglBook: '05/12/2026' },
-            { no: 3, vin: 'MHKAB1BC0SJ072282', nopol: 'AA-1214-JW', customer: 'WINANGSIT AHLUL AULIA', kota: 'KAB. KEBUMEN', telepon: '082138415467', model: 'AGYA 1.2 G CVT', status: 'BOK', tglSvc: '', noOrder: '', tglBook: '05/12/2026' },
-            { no: 4, vin: 'JTFST22P9N0041084', nopol: 'AA-7167-J', customer: 'EDI SUPANTO', kota: 'KAB. KEBUMEN', telepon: '081226040450', model: 'TOYOTA HI ACE COMMUTER', status: 'OKE', tglSvc: '05/12/2026', noOrder: '2373959', tglBook: '02/12/2026' }
-          ],
+          dmsUnitMasuk: [],
+          dmsBooking: [],
+          dmsUnitMasukByPeriod: {},
+          dmsBookingByPeriod: {},
+          dms424aByPeriod: {},
           mraList: [
             { name: 'MITA', dailyBookingTarget: 25 },
             { name: 'ALIV', dailyBookingTarget: 25 }
@@ -2669,26 +2661,73 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         };
       }
 
+      const DMS_MONTHLY_STORAGE_KEY = 'jump_pwt_dms_monthly_v1';
+      const DMS_KEY_MASUK = 'jump_pwt_masuk_by_period_v2';
+      const DMS_KEY_BOOK  = 'jump_pwt_book_by_period_v2';
+      const DMS_KEY_424A  = 'jump_pwt_424a_by_period_v2';
+
       function loadState() {
+        let base = getDefaultState();
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && parsed.planningByPeriod && Array.isArray(parsed.attacklist)) {
-              return parsed;
+            if (parsed && parsed.planningByPeriod) {
+              base = { ...base, ...parsed };
+              if (!Array.isArray(base.attacklist)) base.attacklist = [];
             }
           }
-        } catch (err) {
-          // Fallback to default
+        } catch (err) {}
+        // Muat masing-masing data DMS (Unit Masuk, Info Booking, 424A) dari 3 key terpisah yang 100% tahan refresh
+        try {
+          const legacyRaw = localStorage.getItem(DMS_MONTHLY_STORAGE_KEY);
+          if (legacyRaw) {
+            const dms = JSON.parse(legacyRaw);
+            if (dms && dms.dmsUnitMasukByPeriod) base.dmsUnitMasukByPeriod = dms.dmsUnitMasukByPeriod;
+            if (dms && dms.dmsBookingByPeriod) base.dmsBookingByPeriod = dms.dmsBookingByPeriod;
+            if (dms && dms.dms424aByPeriod) base.dms424aByPeriod = dms.dms424aByPeriod;
+          }
+        } catch (e0) {}
+        try { const rM = localStorage.getItem(DMS_KEY_MASUK); if (rM) base.dmsUnitMasukByPeriod = JSON.parse(rM) || {}; } catch (e1) {}
+        try { const rB = localStorage.getItem(DMS_KEY_BOOK); if (rB) base.dmsBookingByPeriod = JSON.parse(rB) || {}; } catch (e2) {}
+        try { const r4 = localStorage.getItem(DMS_KEY_424A); if (r4) base.dms424aByPeriod = JSON.parse(r4) || {}; } catch (e3) {}
+        const curP = base.period || '2026-12';
+        if (base.dmsUnitMasukByPeriod && base.dmsUnitMasukByPeriod[curP] && Array.isArray(base.dmsUnitMasukByPeriod[curP].rows)) {
+          base.dmsUnitMasuk = base.dmsUnitMasukByPeriod[curP].rows;
         }
-        return getDefaultState();
+        if (base.dmsBookingByPeriod && base.dmsBookingByPeriod[curP] && Array.isArray(base.dmsBookingByPeriod[curP].rows)) {
+          base.dmsBooking = base.dmsBookingByPeriod[curP].rows;
+        }
+        return base;
+      }
+
+      function saveDmsMonthlyStore() {
+        try { localStorage.setItem(DMS_KEY_MASUK, JSON.stringify(state.dmsUnitMasukByPeriod || {})); } catch (e) { console.warn('Save Masuk warn:', e); }
+        try { localStorage.setItem(DMS_KEY_BOOK, JSON.stringify(state.dmsBookingByPeriod || {})); } catch (e) { console.warn('Save Book warn:', e); }
+        try { localStorage.setItem(DMS_KEY_424A, JSON.stringify(state.dms424aByPeriod || {})); } catch (e) { console.warn('Save 424A warn:', e); }
       }
 
       function saveState() {
+        // 1. Simpan DMS & 424A per bulan di slot khusus (~100 KB/bulan, 100% tahan refresh!)
+        saveDmsMonthlyStore();
+        // 2. Simpan konfigurasi, Planning, Coaching, & upload manual tanpa membebani localStorage dengan ribuan baris live/cfam/hist
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const compactAttacklist = (state.attacklist || []).filter(u => {
+            const id = String(u.id || '');
+            return !id.startsWith('cfam_') && !id.startsWith('hist_') && !id.startsWith('live_');
+          }).slice(0, 600);
+          const slimState = {
+            ...state,
+            attacklist: compactAttacklist,
+            dmsUnitMasuk: [],
+            dmsBooking: [],
+            dmsUnitMasukByPeriod: undefined,
+            dmsBookingByPeriod: undefined,
+            dms424aByPeriod: undefined
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(slimState));
         } catch (err) {
-          // Ignore quota errors
+          console.warn('saveState warning:', err);
         }
       }
 
@@ -4274,7 +4313,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (tabName === 'planning') renderPlanning();
         if (tabName === 'funnel') renderFunnel();
         if (tabName === 'execution') { renderExecution(); setTimeout(() => { if (chartTcareRetention) { try { chartTcareRetention.resize(); } catch (e) {} } }, 80); }
-        if (tabName === 'dms') renderDms();
+        if (tabName === 'dms') { renderDms(); renderStallBalancing(); }
         if (tabName === 'tms') { renderTms(); if (!tmsGeoLoadedOnce) { tmsGeoLoadedOnce = true; fetchLiveTmsGeofence(); } }
         if (tabName === 'kabeng') renderKabengCommand();
         setTimeout(enhanceAllTablesWithSortAndFilter, 60);
@@ -4981,7 +5020,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               callback(lines.map(l => parseCsvLine(l)));
             }
           } catch (err) {
-            showToast('Gagal membaca file Excel/CSV. Pastikan format valid.', 'error');
+            console.error('Excel/CSV parse error:', err); showToast('Gagal baca file: ' + (err && err.message ? err.message : 'Format tidak valid'), 'error');
           }
         };
         if (isExcel) reader.readAsArrayBuffer(file);
@@ -5194,6 +5233,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             : 'dms-subtab px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:bg-slate-100 rounded-t-lg transition';
         });
         classifyAndSync424a(false);
+        renderStallBalancing();
       }
 
       function runAutoLookupToAttacklist() {
@@ -5334,6 +5374,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const ts = new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
           state.dmsUnitMasukByPeriod[curP] = { rows: parsed, updatedAt: ts, fileName: file.name };
           state.dmsUnitMasuk = parsed;
+          saveDmsMonthlyStore();
           runAutoLookupToAttacklist();
           ensure424aStore();
           if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
@@ -5690,6 +5731,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }));
           state.dmsBookingByPeriod[curP] = { rows: cleanParsed, updatedAt: ts, fileName: file.name };
           state.dmsBooking = cleanParsed;
+          saveDmsMonthlyStore();
           runAutoLookupToAttacklist();
           ensure424aStore();
           if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
@@ -6722,9 +6764,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('modalTcareGap').classList.add('hidden');
       });
 
-      if (typeof Chart !== 'undefined' && Chart.defaults) {
-        Chart.defaults.animation = { duration: 950, easing: 'easeOutQuart' };
-        Chart.defaults.transitions = { active: { animation: { duration: 300 } } };
+      // Biarkan Chart.defaults.transitions bawaan Chart.js v4 utuh agar semua grafik selalu tampil stabil!
+      if (typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.animation) {
+        Chart.defaults.animation.duration = 400;
       }
 
       document.getElementById('theadAttacklist').addEventListener('click', e => {
