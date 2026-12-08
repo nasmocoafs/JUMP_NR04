@@ -1185,13 +1185,13 @@
           <div class="flex flex-wrap items-center gap-2 pb-2">
             <label for="dmsUploadMasuk" id="lblUploadMasuk" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-xs transition cursor-pointer">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Upload Excel Unit Masuk (.xlsx/.xls)</span>
+              <span>Update Unit Masuk</span>
             </label>
             <input id="dmsUploadMasuk" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
 
             <label for="dmsUploadBooking" id="lblUploadBooking" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 font-semibold text-xs transition cursor-pointer">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Upload Excel Info Booking (.xlsx/.xls)</span>
+              <span>Update Info Booking</span>
             </label>
             <input id="dmsUploadBooking" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
 
@@ -4483,6 +4483,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       document.getElementById('globalPeriod').addEventListener('change', e => {
         state.period = e.target.value;
+        ensureDmsArrays();
         state.execPage = 1;
         saveState();
         renderAll();
@@ -5075,8 +5076,23 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       // ===================== TAB 5: UNIT MASUK & INFORMASI BOOKING (DMS AUTO-LOOKUP) =====================
       function ensureDmsArrays() {
-        if (!Array.isArray(state.dmsUnitMasuk)) state.dmsUnitMasuk = [];
-        if (!Array.isArray(state.dmsBooking)) state.dmsBooking = [];
+        const curP = state.period || '2026-12';
+        if (!state.dmsUnitMasukByPeriod || typeof state.dmsUnitMasukByPeriod !== 'object') {
+          state.dmsUnitMasukByPeriod = {};
+          if (Array.isArray(state.dmsUnitMasuk) && state.dmsUnitMasuk.length > 0) {
+            state.dmsUnitMasukByPeriod[curP] = { rows: state.dmsUnitMasuk, updatedAt: '' };
+          }
+        }
+        if (!state.dmsBookingByPeriod || typeof state.dmsBookingByPeriod !== 'object') {
+          state.dmsBookingByPeriod = {};
+          if (Array.isArray(state.dmsBooking) && state.dmsBooking.length > 0) {
+            state.dmsBookingByPeriod[curP] = { rows: state.dmsBooking, updatedAt: '' };
+          }
+        }
+        const mBucket = state.dmsUnitMasukByPeriod[curP];
+        const bBucket = state.dmsBookingByPeriod[curP];
+        state.dmsUnitMasuk = (mBucket && Array.isArray(mBucket.rows)) ? mBucket.rows : [];
+        state.dmsBooking = (bBucket && Array.isArray(bBucket.rows)) ? bBucket.rows : [];
         if (!state.dmsSubTab) state.dmsSubTab = 'masuk';
       }
 
@@ -5277,28 +5293,55 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const iStat = colIdx(['stat', 'status']);
 
           const parsed = [];
+          let curTglSvc = '';
+          const validKlp = new Set(['SBE', 'SBI', 'GRP', 'LUB', 'TWC', 'PDS', 'GR', 'BP', 'EM']);
           for (let r = hdrIdx + 1; r < aoa.length; r++) {
             const c = aoa[r];
+            if (!c || !c.length) continue;
+            const c0 = String(c[0] || '').trim().toLowerCase();
+            if (c0.includes('tanggal service')) {
+              const rawDt = c[2] || c[1] || c[3] || '';
+              curTglSvc = formatDisplayDate(rawDt, '');
+              continue;
+            }
             const vin = iVin >= 0 ? String(c[iVin] || '').trim().toUpperCase() : '';
             const wo = iWo >= 0 ? String(c[iWo] || '').trim() : '';
             if (!vin || !wo) continue; // skip DMS sub-job lines without VIN/WO
+
+            // Handle 1-column shift pada file mentah DMS `unit in des.xls` (karena merge cell di kolom TungguSVC)
+            const rawKlp0 = iKlp >= 0 ? String(c[iKlp] || '').trim().toUpperCase() : '';
+            const rawKlp1 = (iKlp >= 0 && c[iKlp + 1] !== undefined) ? String(c[iKlp + 1] || '').trim().toUpperCase() : '';
+            const shifted = (!validKlp.has(rawKlp0) && validKlp.has(rawKlp1)) ? 1 : 0;
+
             parsed.push({
               no: parsed.length + 1,
+              tglSvc: curTglSvc,
               nopol: iNopol >= 0 ? String(c[iNopol] || '').trim() : '',
               noWo: wo.replace(/\.0$/, ''),
               noInv: iInv >= 0 ? String(c[iInv] || '').trim().replace(/\.0$/, '') : '',
               customer: iCust >= 0 ? String(c[iCust] || '').trim().toUpperCase() : '',
               vin,
               model: iModel >= 0 ? String(c[iModel] || '').trim() : '',
-              sa: iSa >= 0 ? String(c[iSa] || '').trim() : '',
-              klp: iKlp >= 0 ? String(c[iKlp] || '').trim() : '',
-              pekerjaan: iPek >= 0 ? String(c[iPek] || '').trim() : '',
-              stat: iStat >= 0 ? String(c[iStat] || '').trim() : ''
+              sa: iSa >= 0 ? String(c[iSa + shifted] || '').trim() : '',
+              klp: iKlp >= 0 ? String(c[iKlp + shifted] || '').trim() : '',
+              pekerjaan: iPek >= 0 ? String(c[iPek + shifted] || '').trim() : '',
+              stat: iStat >= 0 ? String(c[iStat + shifted] || '').trim() : ''
             });
           }
           if (!parsed.length) { showToast('Tidak ada baris Unit Masuk (No Rangka + No WO) ditemukan.', 'error'); return; }
+          ensureDmsArrays();
+          const curP = state.period || '2026-12';
+          const ts = new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+          state.dmsUnitMasukByPeriod[curP] = { rows: parsed, updatedAt: ts, fileName: file.name };
           state.dmsUnitMasuk = parsed;
           runAutoLookupToAttacklist();
+          ensure424aStore();
+          if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
+            classifyAndSync424a(true);
+          }
+          saveState();
+          renderAll();
+          showToast(`Unit Masuk (${curP}) tersimpan permanen: ${parsed.length.toLocaleString('id-ID')} unit (Auto-Lookup & 424A diperbarui).`, 'success');
         });
         e.target.value = '';
       });
@@ -5636,8 +5679,25 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             });
           }
           if (!parsed.length) { showToast('Tidak ada baris Informasi Booking ditemukan.', 'error'); return; }
-          state.dmsBooking = parsed;
+          ensureDmsArrays();
+          const curP = state.period || '2026-12';
+          const ts = new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+          const cleanParsed = parsed.map(b => ({
+            ...b,
+            telepon: String(b.telepon || '').replace(/^[,\s]+|[,\s]+$/g, ''),
+            tglSvc: b.tglSvc ? formatDisplayDate(b.tglSvc, b.tglSvc) : '',
+            tglBook: b.tglBook ? formatDisplayDate(b.tglBook, b.tglBook) : ''
+          }));
+          state.dmsBookingByPeriod[curP] = { rows: cleanParsed, updatedAt: ts, fileName: file.name };
+          state.dmsBooking = cleanParsed;
           runAutoLookupToAttacklist();
+          ensure424aStore();
+          if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
+            classifyAndSync424a(true);
+          }
+          saveState();
+          renderAll();
+          showToast(`Informasi Booking (${curP}) tersimpan permanen: ${cleanParsed.length.toLocaleString('id-ID')} baris (Auto-Lookup, Stall Balancing & 424A diperbarui).`, 'success');
         });
         e.target.value = '';
       });
