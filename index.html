@@ -661,9 +661,9 @@
                 <div>
                   <div class="flex items-center justify-between mb-1">
                     <label for="planWalkInActual" class="block text-xs font-semibold text-slate-700">Aktual Walk In (MTD)</label>
-                    <button id="btnQuickUpload424a" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold transition shadow-2xs" title="Upload file 424a.xls untuk hitung otomatis CPUS, Booking Initiative, &amp; Walk-In">
+                    <button id="btnQuickUpload424a" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs shrink-0 whitespace-nowrap" title="Upload file 424a.xls untuk hitung otomatis CPUS, Booking Initiative, &amp; Walk-In">
                       <i data-lucide="file-up" class="w-3 h-3"></i>
-                      <span>Upload 424A (Auto)</span>
+                      <span class="whitespace-nowrap">Update Data</span>
                     </button>
                   </div>
                   <input id="planWalkInActual" type="number" min="0" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-red-500" />
@@ -1197,7 +1197,7 @@
 
             <label for="dmsUpload424a" id="lblUpload424a" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-xs transition cursor-pointer shadow-xs" title="Upload file 424a.xls (Laporan Invoice Unit Masuk) untuk auto-hitung CPUS, Booking Initiative &amp; Walk-In">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>Upload 424A (.xls/.xlsx)</span>
+              <span>Update Data</span>
             </label>
             <input id="dmsUpload424a" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
 
@@ -4537,6 +4537,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         plan.bookingInitActual = Math.max(0, Number(document.getElementById('planBookingInitActual').value) || 0);
         plan.walkInActual = Math.max(0, Number(document.getElementById('planWalkInActual').value) || 0);
         saveState();
+        mirrorToJumpSheet('saveMonthly424a', {
+          period: state.period,
+          bookingInitActual: plan.bookingInitActual,
+          walkInActual: plan.walkInActual,
+          updatedAt: new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }),
+          fileName: 'Manual Save'
+        });
         renderAll();
         showToast('Parameter cabang & kecukupan data diperbarui.');
       });
@@ -5314,9 +5321,20 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return isNaN(n) ? 0 : n;
       }
 
+      function ensure424aStore() {
+        if (!state.dms424aByPeriod || typeof state.dms424aByPeriod !== 'object') {
+          state.dms424aByPeriod = {};
+          if (Array.isArray(state.dms424a) && state.dms424a.length > 0) {
+            state.dms424aByPeriod[state.period || '2026-12'] = { rows: state.dms424a, updatedAt: '' };
+          }
+        }
+      }
+
       function classifyAndSync424a(autoUpdatePlan) {
-        if (!Array.isArray(state.dms424a)) state.dms424a = [];
-        const rows = state.dms424a;
+        ensure424aStore();
+        const curPeriod = state.period || '2026-12';
+        const periodBucket = state.dms424aByPeriod[curPeriod] || { rows: [], updatedAt: '' };
+        const rows = Array.isArray(periodBucket.rows) ? periodBucket.rows : [];
 
         // Build fast lookup sets from Attacklist (bulan aktif) & Raw Booking (state.dmsBooking)
         const periodAttack = getPeriodAttacklist(false);
@@ -5416,7 +5434,22 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const plan = getActivePlan();
           plan.bookingInitActual = bookInitCount;
           plan.walkInActual = walkInCount;
+          const nowStr = new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+          state.dms424aByPeriod[curPeriod] = {
+            rows,
+            updatedAt: periodBucket.updatedAt || nowStr,
+            fileName: periodBucket.fileName || '424a.xls',
+            summary: { validCpus, caiCount, bookInitCount, walkInCount }
+          };
           saveState();
+          mirrorToJumpSheet('saveMonthly424a', {
+            period: curPeriod,
+            bookingInitActual: bookInitCount,
+            walkInActual: walkInCount,
+            validCpus, caiCount,
+            updatedAt: state.dms424aByPeriod[curPeriod].updatedAt,
+            fileName: state.dms424aByPeriod[curPeriod].fileName
+          });
         }
 
         // Update UI counters & table
@@ -5431,6 +5464,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Booking Initiative: ${bookInitCount.toLocaleString('id-ID')}</span>
             <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Walk-In: ${walkInCount.toLocaleString('id-ID')}</span>
             <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Skip: ${returCount} R &bull; ${nonCpusCount} Non-CPUS</span>
+            ${periodBucket.updatedAt ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Update ${escHtml(curPeriod)}: ${escHtml(periodBucket.updatedAt)}</span>` : ''}
           `;
         }
 
@@ -5534,10 +5568,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             }
 
             if (!parsed.length) throw new Error('Tidak ada baris invoice ditemukan di file 424A.');
-            state.dms424a = parsed;
+            ensure424aStore();
+            const curP = state.period || '2026-12';
+            const ts = new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+            state.dms424aByPeriod[curP] = { rows: parsed, updatedAt: ts, fileName: file.name };
             const res = classifyAndSync424a(true);
             renderAll();
-            showToast(`424A diproses: ${res.validCpus} CPUS (${res.caiCount} CAI, ${res.bookInitCount} Booking Initiative, ${res.walkInCount} Walk-In). Aktual MTD otomatis terisi!`, 'success');
+            showToast(`Update Data (${curP}) tersimpan permanen: ${res.validCpus} CPUS (${res.caiCount} CAI, ${res.bookInitCount} Booking Initiative, ${res.walkInCount} Walk-In).`, 'success');
           } catch (err) {
             showToast('Gagal baca file 424A: ' + (err.message || err), 'error');
           } finally {
@@ -6419,6 +6456,22 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
             if (!hasCurrent && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
+            if (json.monthly424a && typeof json.monthly424a === 'object') {
+              Object.entries(json.monthly424a).forEach(([pKey, val]) => {
+                if (!val) return;
+                const prevP = state.period;
+                state.period = pKey;
+                const pl = getActivePlan();
+                // Hanya isi dari server jika lokal belum punya data 424A lebih baru untuk bulan itu
+                ensure424aStore();
+                const localB = state.dms424aByPeriod[pKey];
+                if (!localB || !localB.rows || localB.rows.length === 0) {
+                  if (typeof val.bookingInitActual === 'number') pl.bookingInitActual = val.bookingInitActual;
+                  if (typeof val.walkInActual === 'number') pl.walkInActual = val.walkInActual;
+                }
+                state.period = prevP;
+              });
+            }
             const dupLocal = deduplicateStateAttacklist();
             saveState();
             renderAll();
