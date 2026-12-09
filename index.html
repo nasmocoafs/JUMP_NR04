@@ -2719,6 +2719,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
+      function getCurrentYearMonth() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+
       // Hitung Hari Kerja (Senin-Sabtu minus Minggu & Libur Nasional) sesuai tanggal saat ini
       function computeWorkingDaysForPeriod(periodStr) {
         const m = String(periodStr || '').match(/^(\d{4})-(\d{2})$/);
@@ -2890,7 +2895,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             try { localStorage.removeItem(k); } catch (ek) {}
           });
         } catch (e0) {}
-        const curP = base.period || '2026-12';
+        // Default filter bulan saat buka/refresh SELALU bulan berjalan saat ini (YYYY-MM)
+        const nowYm = getCurrentYearMonth();
+        base.period = PERIOD_LABELS[nowYm] ? nowYm : (base.period || '2026-12');
+        const curP = base.period;
         if (base.dmsUnitMasukByPeriod && base.dmsUnitMasukByPeriod[curP] && Array.isArray(base.dmsUnitMasukByPeriod[curP].rows)) {
           base.dmsUnitMasuk = base.dmsUnitMasukByPeriod[curP].rows;
         }
@@ -3108,14 +3116,17 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const cleaned = [];
         let removed = 0;
         for (const it of sorted) {
-          const vNorm = String(it.vin || '').trim().toUpperCase();
-          if (vNorm && vNorm !== '-') {
-            const key = `${it.period}|${vNorm}`;
-            if (seen.has(key)) {
-              removed++;
-              continue;
+          const isHistRow = String(it.id || '').startsWith('hist_');
+          if (!isHistRow) {
+            const vNorm = String(it.vin || '').trim().toUpperCase();
+            if (vNorm && vNorm !== '-') {
+              const key = `${it.period}|${vNorm}`;
+              if (seen.has(key)) {
+                removed++;
+                continue;
+              }
+              seen.set(key, it);
             }
-            seen.set(key, it);
           }
           cleaned.push(it);
         }
@@ -3135,10 +3146,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           if (!String(item.id || '').startsWith('hist_') && (item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other')) {
             if (getTcareDueStatus(item) === 'Expired') continue;
           }
-          const vNorm = String(item.vin || '').trim().toUpperCase();
-          if (vNorm && vNorm !== '-') {
-            if (seenVin.has(vNorm)) continue;
-            seenVin.add(vNorm);
+          const isHistRow = String(item.id || '').startsWith('hist_');
+          if (!isHistRow) {
+            const vNorm = String(item.vin || '').trim().toUpperCase();
+            if (vNorm && vNorm !== '-') {
+              if (seenVin.has(vNorm)) continue;
+              seenVin.add(vNorm);
+            }
           }
           if (applyGlobalMra && state.mraFilter !== 'ALL' && item.mra !== state.mraFilter) continue;
           out.push(item);
@@ -8548,19 +8562,38 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         await reqPromise;
       }
 
-      // Silent Background Prefetch: otomatis tarik di latar belakang bulan-bulan yg sudah ada datanya di SUMMARY_BULANAN
-      function prefetchFilledHistoryMonths() {
+      // Instant Pre-Warm & Parallel Prefetch: muat cache IndexedDB (<30ms) + tarik paralel semua bulan histori berisi data
+      async function prefetchFilledHistoryMonths() {
+        const curYm = getCurrentYearMonth();
         const filled = (HISTORICAL_DATA_PENDUKUNG || [])
-          .filter(h => (Number(h.totalAttack) || 0) > 0 && h.ym && h.ym < '2026-12')
+          .filter(h => (Number(h.totalAttack) || 0) > 0 && h.ym && h.ym < curYm)
           .map(h => h.ym);
-        filled.forEach((ym, i) => {
-          setTimeout(() => { loadHistoryPeriodOnDemand(ym, true); }, 1200 + i * 1500);
-        });
+        if (!filled.length) return;
+        // Jalankan paralel tanpa jeda agar pindah bulan langsung 0 ms instan!
+        await Promise.allSettled(filled.map(ym => loadHistoryPeriodOnDemand(ym, true)));
       }
+
+      // Langsung panaskan cache IndexedDB bulan histori saat startup agar pindah bulan langsung instan
+      (async function warmHistoryCacheFromIdb() {
+        const curYm = getCurrentYearMonth();
+        const candidates = Object.keys(PERIOD_LABELS).filter(ym => ym < curYm);
+        for (const ym of candidates) {
+          try {
+            const cached = await idbGet('hist_p_' + ym);
+            if (Array.isArray(cached) && cached.length > 0) {
+              const existing = state.attacklist.filter(u => u.period === ym).length;
+              if (existing === 0) {
+                state.attacklist = state.attacklist.concat(cached);
+                loadedHistoryPeriods.add(ym);
+              }
+            }
+          } catch (e) {}
+        }
+      })();
 
       loadLiveJobSheetData();
       fetchLiveTCarePmRate();
-      setTimeout(() => { fetchLiveHistorySummary(); if (state.period && state.period < '2026-12') loadHistoryPeriodOnDemand(state.period); }, 500);
+      fetchLiveHistorySummary();
     })();
   </script>
 </body>
