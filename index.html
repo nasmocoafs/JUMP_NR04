@@ -3132,7 +3132,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         for (const item of sorted) {
           if (item.period !== state.period) continue;
           // Exclude T-CARE unit yang sudah Expired (>36 bln DEC) agar total di badge, Planning, Funnel & Execution 100% konsisten (hanya aktif!)
-          if (item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other') {
+          if (!String(item.id || '').startsWith('hist_') && (item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other')) {
             if (getTcareDueStatus(item) === 'Expired') continue;
           }
           const vNorm = String(item.vin || '').trim().toUpperCase();
@@ -6817,7 +6817,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             applyInstantCfamPmRate();
           }
           if (cachedLive && Array.isArray(cachedLive.attacklist) && cachedLive.attacklist.length > 0) {
-            state.attacklist = cachedLive.attacklist;
+            const keepHistHyd = (state.attacklist || []).filter(u => String(u.id || '').startsWith('hist_'));
+            state.attacklist = cachedLive.attacklist.concat(keepHistHyd);
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
             applySavedProgressOverlays(cachedLive.webProgress || null);
             deduplicateStateAttacklist();
@@ -6847,10 +6848,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           clearInterval(timer);
           if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
             idbSet('live_jobsheet_v1', { attacklist: json.attacklist, webProgress: json.webProgress || null, ts: Date.now() });
+            const keepHistLive = (state.attacklist || []).filter(u => String(u.id || '').startsWith('hist_'));
             state.attacklist = json.attacklist.map((u, idx) => ({
               ...u,
               mra: typeof normalizeMraName === 'function' ? normalizeMraName(u.mra, idx) : u.mra
-            }));
+            })).concat(keepHistLive);
             const livePics = [...new Set(state.attacklist.map(u => u.mra).filter(Boolean))];
             livePics.forEach((pic, idx) => {
               const normPic = typeof normalizeMraName === 'function' ? normalizeMraName(pic, idx) : pic;
@@ -6859,7 +6861,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               }
             });
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
-            if (!hasCurrent && json.latestPeriod) state.period = json.latestPeriod;
+            const isViewingHistory = Boolean(state.period && state.period < '2026-12');
+            if (!hasCurrent && !isViewingHistory && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
             if (json.monthly424a && typeof json.monthly424a === 'object') {
               Object.entries(json.monthly424a).forEach(([pKey, val]) => {
@@ -8427,6 +8430,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       // LIVE SYNC HISTORY RETENTION 360 PURWOKERTO (SUMMARY_BULANAN + ARSIP PER BULAN)
       // =========================================================================
       const loadedHistoryPeriods = new Set();
+      const emptyHistoryPeriods = new Set();
 
       async function fetchLiveHistorySummary() {
         try {
@@ -8474,7 +8478,9 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod).concat(normRows);
         deduplicateStateAttacklist();
         loadedHistoryPeriods.add(targetPeriod);
+        emptyHistoryPeriods.delete(targetPeriod);
         try { sessionStorage.setItem('jump_hist_p_' + targetPeriod, JSON.stringify(normRows)); } catch (e) {}
+        idbSet('hist_p_' + targetPeriod, normRows);
         if (state.period === targetPeriod) {
           renderAll();
           if (!silent) showToast(`Arsip ${targetPeriod} siap: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
@@ -8482,11 +8488,12 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       }
 
       async function loadHistoryPeriodOnDemand(targetPeriod, silent) {
-        if (!targetPeriod || loadedHistoryPeriods.has(targetPeriod)) return;
+        if (!targetPeriod) return;
         const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod).length;
         if (alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
+        if (silent && emptyHistoryPeriods.has(targetPeriod)) return;
 
-        // 1. Cek sessionStorage cache terlebih dahulu -> 0 ms INSTAN!
+        // 1. Cek sessionStorage & IndexedDB cache terlebih dahulu -> INSTAN!
         try {
           const cached = sessionStorage.getItem('jump_hist_p_' + targetPeriod);
           if (cached) {
@@ -8495,6 +8502,11 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
               applyLoadedHistoryRows(targetPeriod, parsed, silent);
               return;
             }
+          }
+          const idbCached = await idbGet('hist_p_' + targetPeriod);
+          if (Array.isArray(idbCached) && idbCached.length > 0) {
+            applyLoadedHistoryRows(targetPeriod, idbCached, silent);
+            return;
           }
         } catch (e) {}
 
@@ -8522,7 +8534,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
             } else if (json && !Array.isArray(json.attacklist)) {
               if (!silent) showToast(`Code.gs versi terbaru belum di-deploy! Di Apps Script klik Deploy → Manage deployments → New Version.`, 'error');
             } else {
-              loadedHistoryPeriods.add(targetPeriod);
+              emptyHistoryPeriods.add(targetPeriod);
               if (!silent) showToast(`Belum ada baris detail di History Retention 360 untuk periode ${targetPeriod}.`, 'info');
             }
           } catch (err) {
