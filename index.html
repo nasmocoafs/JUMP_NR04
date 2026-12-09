@@ -3075,8 +3075,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             targetRevM: tgt.revM, targetTgpM: tgt.partM, targetPsdnM: tgt.psdnM,
             totalHK: 25,
             elapsedHK: isPast ? 25 : 1,
-            bookingInitActual: isPast ? 245 : 0,
-            walkInActual: isPast ? Math.round(1150 * ((hist ? hist.nonBook : 42.3) / 100)) : 0,
+            bookingInitActual: 0,
+            walkInActual: 0,
             ratios: hist ? {
               'T-CARE Same Outlet': hist.tcare,
               'T-CARE Other': 8.8,
@@ -3191,13 +3191,25 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           subset.forEach(u => {
             const rk = STATUS_RANK[u.status] || 0;
             if (rk === 0) pendingCount++;
-            if (rk >= 1) wa++;
-            if (rk >= 2) call++;
-            if (rk >= 3) conn++;
-            if (rk >= 4) cont++;
-            if (rk >= 5) book++;
-            if (rk >= 6) show++;
-            if (rk >= 7) cai++;
+            const isSheetRow = String(u.id || '').startsWith('hist_') || String(u.id || '').startsWith('live_');
+            if (isSheetRow) {
+              // Hitung persis seperti rumus COUNTIFS di SUMMARY_BULANAN (per kolom terisi, bukan kumulatif status!)
+              if (u.waDate) wa++;
+              if (u.callDate) call++;
+              if (u.connDate) conn++;
+              if (u.contDate) cont++;
+              if (u.bookDate) book++;
+              if (u.showDate) show++;
+              if (u.noWo) cai++;
+            } else {
+              if (u.waDate || rk >= 1) wa++;
+              if (u.callDate || rk >= 2) call++;
+              if (u.connDate || rk >= 3) conn++;
+              if (u.contDate || rk >= 4) cont++;
+              if (u.bookDate || rk >= 5) book++;
+              if (u.showDate || rk >= 6) show++;
+              if (u.noWo || rk >= 7) cai++;
+            }
           });
 
           totalAttacklist += vol;
@@ -8493,8 +8505,8 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         deduplicateStateAttacklist();
         loadedHistoryPeriods.add(targetPeriod);
         emptyHistoryPeriods.delete(targetPeriod);
-        try { sessionStorage.setItem('jump_hist_p_' + targetPeriod, JSON.stringify(normRows)); } catch (e) {}
-        idbSet('hist_p_' + targetPeriod, normRows);
+        try { sessionStorage.setItem('jump_hist_p2_' + targetPeriod, JSON.stringify(normRows)); } catch (e) {}
+        idbSet('hist_p2_' + targetPeriod, normRows);
         if (state.period === targetPeriod) {
           renderAll();
           if (!silent) showToast(`Arsip ${targetPeriod} siap: ${normRows.length.toLocaleString('id-ID')} unit!`, 'success');
@@ -8509,7 +8521,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
 
         // 1. Cek sessionStorage & IndexedDB cache terlebih dahulu -> INSTAN!
         try {
-          const cached = sessionStorage.getItem('jump_hist_p_' + targetPeriod);
+          const cached = sessionStorage.getItem('jump_hist_p2_' + targetPeriod);
           if (cached) {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -8517,7 +8529,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
               return;
             }
           }
-          const idbCached = await idbGet('hist_p_' + targetPeriod);
+          const idbCached = await idbGet('hist_p2_' + targetPeriod);
           if (Array.isArray(idbCached) && idbCached.length > 0) {
             applyLoadedHistoryRows(targetPeriod, idbCached, silent);
             return;
@@ -8579,7 +8591,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         const candidates = Object.keys(PERIOD_LABELS).filter(ym => ym < curYm);
         for (const ym of candidates) {
           try {
-            const cached = await idbGet('hist_p_' + ym);
+            const cached = await idbGet('hist_p2_' + ym);
             if (Array.isArray(cached) && cached.length > 0) {
               const existing = state.attacklist.filter(u => u.period === ym).length;
               if (existing === 0) {
