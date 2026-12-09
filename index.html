@@ -462,36 +462,6 @@
           </div>
         </div>
       </div>
-
-      <!-- Tabel PDCA Target MTD per 6 Jenis Attacklist -->
-      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm print-break">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">PDCA Target MTD vs Aktual CAI per 6 Jenis Attacklist</h3>
-            <p class="text-xs text-slate-500">Evaluasi objektif progres eksekusi MRA terhadap porsi Target MTD berdasarkan Hari Kerja (HK) berjalan.</p>
-          </div>
-          <span id="monMtdHkBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">HK Berjalan: -</span>
-        </div>
-        <div class="overflow-x-auto table-scroll">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 border-y border-slate-200 text-slate-600 uppercase text-[10px]">
-                <th class="py-2.5 px-3 font-bold">Jenis Attacklist</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">Attacklist</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">Rasio Hist.</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">Tgt Full (Est. CAI)</th>
-                <th class="py-2.5 px-2.5 font-bold text-right bg-amber-50/80 text-amber-900">Tgt MTD (HK)</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">Aktual CAI</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">% Ach vs MTD</th>
-                <th class="py-2.5 px-2.5 font-bold text-right">Gap MTD</th>
-                <th class="py-2.5 px-3 font-bold text-center">Status PDCA</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyMonitoringMtd" class="divide-y divide-slate-100"></tbody>
-            <tfoot id="tfootMonitoringMtd" class="bg-slate-900 text-white font-bold"></tfoot>
-          </table>
-        </div>
-      </div>
     </section>
 
     <!-- ===================== TAB 2: PLANNING & KECUKUPAN DATA (LOOKER PAGE 2A) ===================== -->
@@ -685,7 +655,7 @@
                 <div>
                   <div class="flex items-center justify-between mb-1">
                     <label for="planWalkInActual" class="block text-xs font-semibold text-slate-700">Aktual Walk In (MTD)</label>
-                    <button id="btnQuickUpload424a" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs shrink-0 whitespace-nowrap" title="Upload Laporan Revenue Unit / 424a.xls khusus untuk bulan yang sedang dipilih">
+                    <button id="btnQuickUpload424a" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs shrink-0 whitespace-nowrap" title="Upload file 424a.xls untuk hitung otomatis CPUS, Booking Initiative, &amp; Walk-In">
                       <i data-lucide="file-up" class="w-3 h-3"></i>
                       <span class="whitespace-nowrap">Update Data</span>
                     </button>
@@ -793,13 +763,8 @@
 
       <!-- MTD MRA Reminder Progress - Item Reminder View -->
       <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm print-break">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900 mb-0.5">MTD MRA Reminder Progress &mdash; Item Reminder View</h3>
-            <p class="text-xs text-slate-500">Progres funneling lengkap &amp; evaluasi Target MTD untuk 6 tipe attacklist Nasmoco Purwokerto.</p>
-          </div>
-          <span id="funnelMtdHkBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Target MTD: HK -</span>
-        </div>
+        <h3 class="text-sm font-bold text-slate-900 mb-1">MTD MRA Reminder Progress &mdash; Item Reminder View</h3>
+        <p class="text-xs text-slate-500 mb-4">Progres funneling lengkap untuk 6 tipe attacklist Nasmoco Purwokerto.</p>
         <div class="overflow-x-auto table-scroll">
           <table class="w-full text-left border-collapse text-[11px]">
             <thead>
@@ -816,12 +781,9 @@
                 <th class="py-2.5 px-2 font-semibold text-right">% BOC</th>
                 <th class="py-2.5 px-2 font-semibold text-right">Show</th>
                 <th class="py-2.5 px-2 font-semibold text-right">% Show</th>
-                <th class="py-2.5 px-2 font-semibold text-right">Tgt Full</th>
-                <th class="py-2.5 px-2 font-semibold text-right bg-amber-50/80 text-amber-900">Tgt MTD</th>
+                <th class="py-2.5 px-2 font-semibold text-right">Tgt CAI</th>
                 <th class="py-2.5 px-2 font-semibold text-right">Act CAI</th>
-                <th class="py-2.5 px-2 font-semibold text-right bg-amber-50/80 text-amber-900">% vs MTD</th>
-                <th class="py-2.5 px-2 font-semibold text-right">% Full</th>
-                <th class="py-2.5 px-2 font-semibold text-center">Status PDCA</th>
+                <th class="py-2.5 px-2 font-semibold text-right">% CAI</th>
               </tr>
             </thead>
             <tbody id="tbodyItemReminderProgress" class="divide-y divide-slate-100"></tbody>
@@ -1022,7 +984,7 @@
               <span id="tcareLiveSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Purwokerto Actual (Cumulative 93,2% &bull; Annual 86,2%)</span>
               <span class="text-xs font-bold text-slate-900">PM Rate 1st&ndash;7th Service &amp; Filter Near Expired / Priority 1A&ndash;3</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan Cumulative &amp; Annual PM Rate Nasmoco Purwokerto (Target T-CARE: <strong>91%</strong> | Lite: 81%).</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan Cumulative &amp; Annual PM Rate Nasmoco Purwokerto (Target T-CARE: <strong>91%</strong> | Lite: 81%) serta filter attacklist dari <a href="https://nasmocoafs.github.io/evaluasitcare_cfam/" target="_blank" rel="noopener noreferrer" class="text-emerald-700 font-semibold underline hover:text-emerald-900">evaluasitcare_cfam</a>.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btnSyncTcareCfam" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-semibold transition shadow-xs">
@@ -1261,7 +1223,7 @@
               INFORMASI BOOKING (BULAN INI)
             </button>
             <button id="dmsSubBtn424a" data-dmstab="424a" type="button" class="dms-subtab px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-indigo-700 hover:bg-indigo-50 rounded-t-lg transition inline-flex items-center gap-1.5">
-              <span>LAPORAN 424A (LAPORAN REVENUE UNIT)</span>
+              <span>LAPORAN 424A (AUTO CPUS)</span>
               <span id="badgeDms424aCount" class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800">0</span>
             </button>
           </div>
@@ -1279,7 +1241,7 @@
             </label>
             <input id="dmsUploadBooking" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
 
-            <label for="dmsUpload424a" id="lblUpload424a" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-xs transition cursor-pointer shadow-xs" title="Upload Laporan Revenue Unit / 424a.xls khusus untuk bulan yang sedang dipilih (tidak memengaruhi bulan lain)">
+            <label for="dmsUpload424a" id="lblUpload424a" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-xs transition cursor-pointer shadow-xs" title="Upload file 424a.xls (Laporan Invoice Unit Masuk) untuk auto-hitung CPUS, Booking Initiative &amp; Walk-In">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
               <span>Update Data</span>
             </label>
@@ -1338,7 +1300,7 @@
           </table>
         </div>
 
-        <!-- Table 3: LAPORAN 424A (LAPORAN REVENUE UNIT, BOOKING INITIATIVE & WALK-IN) -->
+        <!-- Table 3: LAPORAN 424A (AUTO CPUS, BOOKING INITIATIVE & WALK-IN) -->
         <div id="dmsPanel424a" class="hidden">
           <div id="dms424aSummaryBar" class="px-4 py-3 bg-indigo-50/70 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="text-indigo-950 font-semibold">
@@ -1364,7 +1326,7 @@
                   <th class="py-2.5 px-2 font-semibold text-right">GRP</th>
                   <th class="py-2.5 px-2 font-semibold text-right">LUB</th>
                   <th class="py-2.5 px-2 font-semibold text-right">G. Total</th>
-                  <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Klasifikasi Laporan Revenue Unit</th>
+                  <th class="py-2.5 px-3 font-semibold whitespace-nowrap">Klasifikasi Auto CPUS</th>
                 </tr>
               </thead>
               <tbody id="tbodyDms424a" class="divide-y divide-slate-100"></tbody>
@@ -3168,19 +3130,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             nonTcareVol += vol; nonTcareCaiProj += estCai; nonTcareActCai += cai;
           }
 
-          // Looker Studio Funnel Targets per item + Target MTD sesuai HK berjalan
+          // Looker Studio Funnel Targets per item
           const tgtConn = Math.round(vol * 0.90);
           const tgtBoc = Math.round(tgtConn * 0.35);
           const tgtShow = Math.round(tgtBoc * 0.95);
-          const _tHK = Math.max(1, Number(plan.totalHK) || 25);
-          const _eHK = Math.min(_tHK, Math.max(1, Number(plan.elapsedHK) || 1));
-          const _hkRatio = _eHK / _tHK;
-          const tgtCaiMtd = Math.round(estCai * _hkRatio);
-          const tgtBocMtd = Math.round(tgtBoc * _hkRatio);
-          const tgtConnMtd = Math.round(tgtConn * _hkRatio);
 
           return {
-            ...t, vol, ratio, estCai, tgtCaiMtd, tgtBocMtd, tgtConnMtd,
+            ...t, vol, ratio, estCai,
             wa, call, conn, cont, book, show, cai,
             tgtConn, tgtBoc, tgtShow
           };
@@ -3247,10 +3203,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           tcareActCai += diffCai;
           fCai = effectiveCai;
         }
-        const isAoSource = Boolean(bucket424 && bucket424.source === 'AO_REPORT' && bucket424.summary && bucket424.summary.validCpus > 0);
-        const actualCpus = isAoSource
-          ? Math.round(bucket424.summary.validCpus * mraShare)
-          : (fCai + bookingInitActual + walkInActual);
+        const actualCpus = fCai + bookingInitActual + walkInActual;
 
         const gapCpusFull = actualCpus - targetCpus;
         const idealPace = targetCpus / totalHK;
@@ -3457,7 +3410,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
         });
 
-        // 2. Est CAI vs Target MTD vs Actual CAI per 6 types
+        // 2. Est CAI vs Actual CAI per 6 types
         const ctxBar = document.getElementById('chartEstVsActual').getContext('2d');
         if (chartEstVsActual) chartEstVsActual.destroy();
         chartEstVsActual = new Chart(ctxBar, {
@@ -3465,8 +3418,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           data: {
             labels: m.perType.map(t => t.short),
             datasets: [
-              { label: 'Tgt Full (Est. CAI)', data: m.perType.map(t => t.estCai), backgroundColor: '#6366F1', borderRadius: 5 },
-              { label: `Tgt MTD (HK ${m.elapsedHK}/${m.totalHK})`, data: m.perType.map(t => t.tgtCaiMtd), backgroundColor: '#F59E0B', borderRadius: 5 },
+              { label: 'Estimasi CAI (History)', data: m.perType.map(t => t.estCai), backgroundColor: '#6366F1', borderRadius: 5 },
               { label: 'Aktual CAI (MTD)', data: m.perType.map(t => t.cai), backgroundColor: '#DC2626', borderRadius: 5 }
             ]
           },
@@ -3480,63 +3432,6 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             }
           }
         });
-
-        // 3. Tabel PDCA Target MTD per 6 Jenis Attacklist di bawah grafik
-        const hkPct = safePct(m.elapsedHK, m.totalHK);
-        const hkBadge = document.getElementById('monMtdHkBadge');
-        if (hkBadge) hkBadge.textContent = `HK Berjalan: ${m.elapsedHK} / ${m.totalHK} (${hkPct}%)`;
-
-        const getPdcaBadgeHtml = (act, tgtMtd) => {
-          if (!tgtMtd || tgtMtd <= 0) {
-            return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">&mdash;</span>';
-          }
-          const pct = safePct(act, tgtMtd);
-          if (pct >= 100) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">On Track &#10003;</span>';
-          if (pct >= 70) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Perlu Push</span>';
-          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Behind</span>';
-        };
-
-        const tbodyMonMtd = document.getElementById('tbodyMonitoringMtd');
-        const tfootMonMtd = document.getElementById('tfootMonitoringMtd');
-        if (tbodyMonMtd && tfootMonMtd) {
-          let sumTgtMtd = 0;
-          tbodyMonMtd.innerHTML = m.perType.map(r => {
-            sumTgtMtd += r.tgtCaiMtd;
-            const achMtd = safePct(r.cai, r.tgtCaiMtd);
-            const gapMtd = r.cai - r.tgtCaiMtd;
-            const achCls = !r.tgtCaiMtd ? 'text-slate-400' : achMtd >= 100 ? 'text-emerald-700' : achMtd >= 70 ? 'text-amber-700' : 'text-red-600';
-            const gapCls = gapMtd >= 0 ? 'text-emerald-700' : 'text-red-600';
-            return `
-              <tr class="hover:bg-slate-50/80">
-                <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">${escHtml(r.short)}</td>
-                <td class="py-2.5 px-2.5 text-right font-semibold text-slate-700">${r.vol.toLocaleString('id-ID')}</td>
-                <td class="py-2.5 px-2.5 text-right text-slate-500">${Number(r.ratio || 0).toFixed(1)}%</td>
-                <td class="py-2.5 px-2.5 text-right font-semibold text-indigo-700">${r.estCai.toLocaleString('id-ID')}</td>
-                <td class="py-2.5 px-2.5 text-right font-extrabold bg-amber-50/50 text-amber-900">${r.tgtCaiMtd.toLocaleString('id-ID')}</td>
-                <td class="py-2.5 px-2.5 text-right font-extrabold text-slate-900">${r.cai.toLocaleString('id-ID')}</td>
-                <td class="py-2.5 px-2.5 text-right font-bold ${achCls}">${r.tgtCaiMtd > 0 ? achMtd + '%' : '&mdash;'}</td>
-                <td class="py-2.5 px-2.5 text-right font-bold ${gapCls}">${gapMtd >= 0 ? '+' : ''}${gapMtd.toLocaleString('id-ID')}</td>
-                <td class="py-2.5 px-3 text-center whitespace-nowrap">${getPdcaBadgeHtml(r.cai, r.tgtCaiMtd)}</td>
-              </tr>
-            `;
-          }).join('');
-
-          const totAchMtd = safePct(m.fCai, sumTgtMtd);
-          const totGapMtd = m.fCai - sumTgtMtd;
-          tfootMonMtd.innerHTML = `
-            <tr>
-              <td class="py-2.5 px-3">TOTAL</td>
-              <td class="py-2.5 px-2.5 text-right">${m.totalAttacklist.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2.5 text-right text-slate-300">${Number(m.blendedCaiRatio || 0).toFixed(1)}%</td>
-              <td class="py-2.5 px-2.5 text-right text-indigo-300">${m.totalCaiProjection.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2.5 text-right text-amber-300">${sumTgtMtd.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2.5 text-right text-emerald-400">${m.fCai.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2.5 text-right ${totAchMtd >= 100 ? 'text-emerald-400' : totAchMtd >= 70 ? 'text-amber-300' : 'text-red-300'}">${sumTgtMtd > 0 ? totAchMtd + '%' : '&mdash;'}</td>
-              <td class="py-2.5 px-2.5 text-right ${totGapMtd >= 0 ? 'text-emerald-400' : 'text-red-300'}">${totGapMtd >= 0 ? '+' : ''}${totGapMtd.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-3 text-center whitespace-nowrap">${getPdcaBadgeHtml(m.fCai, sumTgtMtd)}</td>
-            </tr>
-          `;
-        }
       }
 
       // Render Tab 2: Planning & Kecukupan Data
@@ -3715,49 +3610,27 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           `;
         }).join('');
 
-        // Item Reminder Progress Table (6 items + Total) dilengkapi Target MTD & Status PDCA
-        const fHkBadge = document.getElementById('funnelMtdHkBadge');
-        if (fHkBadge) fHkBadge.textContent = `Target MTD: HK ${m.elapsedHK} / ${m.totalHK} (${safePct(m.elapsedHK, m.totalHK)}%)`;
+        // Item Reminder Progress Table (6 items + Total)
+        document.getElementById('tbodyItemReminderProgress').innerHTML = m.perType.map(r => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-2.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escHtml(r.short)}</td>
+            <td class="py-2.5 px-2 text-right font-semibold">${r.vol.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right">${r.wa.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.wa, r.vol)}%</td>
+            <td class="py-2.5 px-2 text-right">${r.call.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right">${r.conn.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.conn, r.tgtConn)}%</td>
+            <td class="py-2.5 px-2 text-right">${r.cont.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-semibold text-amber-700">${r.book.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.book, r.tgtBoc)}%</td>
+            <td class="py-2.5 px-2 text-right">${r.show.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.show, r.tgtShow)}%</td>
+            <td class="py-2.5 px-2 text-right text-indigo-700 font-semibold">${r.estCai.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-bold text-emerald-700">${r.cai.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right font-bold ${safePct(r.cai, r.estCai) >= 20 ? 'text-emerald-700' : 'text-red-600'}">${safePct(r.cai, r.estCai)}%</td>
+          </tr>
+        `).join('');
 
-        const pdcaPill = (act, tgtMtd) => {
-          if (!tgtMtd || tgtMtd <= 0) return '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-slate-100 text-slate-400">&mdash;</span>';
-          const p = safePct(act, tgtMtd);
-          if (p >= 100) return '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800">On Track</span>';
-          if (p >= 70) return '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">Perlu Push</span>';
-          return '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-red-100 text-red-700">Behind</span>';
-        };
-
-        let fSumTgtMtd = 0;
-        document.getElementById('tbodyItemReminderProgress').innerHTML = m.perType.map(r => {
-          fSumTgtMtd += r.tgtCaiMtd;
-          const pctMtd = safePct(r.cai, r.tgtCaiMtd);
-          const pctFull = safePct(r.cai, r.estCai);
-          const mtdCls = !r.tgtCaiMtd ? 'text-slate-400' : pctMtd >= 100 ? 'text-emerald-700' : pctMtd >= 70 ? 'text-amber-700' : 'text-red-600';
-          return `
-            <tr class="hover:bg-slate-50/80">
-              <td class="py-2.5 px-2.5 font-bold text-slate-800 whitespace-nowrap">${escHtml(r.short)}</td>
-              <td class="py-2.5 px-2 text-right font-semibold">${r.vol.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right">${r.wa.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.wa, r.vol)}%</td>
-              <td class="py-2.5 px-2 text-right">${r.call.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right">${r.conn.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.conn, r.tgtConn)}%</td>
-              <td class="py-2.5 px-2 text-right">${r.cont.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-semibold text-amber-700">${r.book.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.book, r.tgtBoc)}%</td>
-              <td class="py-2.5 px-2 text-right">${r.show.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-semibold">${safePct(r.show, r.tgtShow)}%</td>
-              <td class="py-2.5 px-2 text-right text-indigo-700 font-semibold">${r.estCai.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-extrabold bg-amber-50/50 text-amber-900">${r.tgtCaiMtd.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-bold text-emerald-700">${r.cai.toLocaleString('id-ID')}</td>
-              <td class="py-2.5 px-2 text-right font-extrabold bg-amber-50/50 ${mtdCls}">${r.tgtCaiMtd > 0 ? pctMtd + '%' : '&mdash;'}</td>
-              <td class="py-2.5 px-2 text-right font-semibold ${pctFull >= 20 ? 'text-emerald-700' : 'text-slate-500'}">${pctFull}%</td>
-              <td class="py-2.5 px-2 text-center whitespace-nowrap">${pdcaPill(r.cai, r.tgtCaiMtd)}</td>
-            </tr>
-          `;
-        }).join('');
-
-        const fTotPctMtd = safePct(m.fCai, fSumTgtMtd);
         document.getElementById('tfootItemReminderProgress').innerHTML = `
           <tr>
             <td class="py-2.5 px-2.5">TOTAL</td>
@@ -3772,12 +3645,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <td class="py-2.5 px-2 text-right">${safePct(m.fBook, m.tgtBoc)}%</td>
             <td class="py-2.5 px-2 text-right">${m.fShow.toLocaleString('id-ID')}</td>
             <td class="py-2.5 px-2 text-right">${safePct(m.fShow, m.tgtShow)}%</td>
-            <td class="py-2.5 px-2 text-right text-indigo-300">${m.totalCaiProjection.toLocaleString('id-ID')}</td>
-            <td class="py-2.5 px-2 text-right text-amber-300">${fSumTgtMtd.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2 text-right">${m.totalCaiProjection.toLocaleString('id-ID')}</td>
             <td class="py-2.5 px-2 text-right text-emerald-400">${m.fCai.toLocaleString('id-ID')}</td>
-            <td class="py-2.5 px-2 text-right ${fTotPctMtd >= 100 ? 'text-emerald-400' : fTotPctMtd >= 70 ? 'text-amber-300' : 'text-red-300'}">${fSumTgtMtd > 0 ? fTotPctMtd + '%' : '&mdash;'}</td>
             <td class="py-2.5 px-2 text-right text-emerald-400">${safePct(m.fCai, m.totalCaiProjection)}%</td>
-            <td class="py-2.5 px-2 text-center whitespace-nowrap">${pdcaPill(m.fCai, fSumTgtMtd)}</td>
           </tr>
         `;
 
@@ -6351,7 +6221,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             state.dms424aByPeriod[curP] = { rows: parsed, updatedAt: ts, updatedAtTs: Date.now(), fileName: file.name };
             const res = classifyAndSync424a(true);
             renderAll();
-            showToast(`Laporan Revenue Unit (${PERIOD_LABELS[curP] || curP}) tersimpan permanen ke Cloud: ${res.validCpus} CPUS (${res.caiCount} CAI, ${res.bookInitCount} Booking Initiative, ${res.walkInCount} Walk-In).`, 'success');
+            showToast(`Update Data (${curP}) tersimpan permanen: ${res.validCpus} CPUS (${res.caiCount} CAI, ${res.bookInitCount} Booking Initiative, ${res.walkInCount} Walk-In).`, 'success');
           } catch (err) {
             showToast('Gagal baca file 424A: ' + (err.message || err), 'error');
           } finally {
@@ -6587,7 +6457,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (!el) return;
         if (tone === 'syncing') {
           if (!el.dataset.baseText || !el.textContent.startsWith('Menyimpan') && !el.textContent.startsWith('Tersimpan')) {
-            el.dataset.baseText = 'Live Sync Cloud';
+            el.dataset.baseText = el.textContent || 'Live Job Sheet';
           }
           el.textContent = statusText;
           if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
@@ -6622,7 +6492,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         let q = readSyncQueue();
         if (!q.length) return;
         _syncFlushing = true;
-        setCloudSyncIndicator(`Live Sync Cloud • Menyimpan (${q.length})...`, 'syncing');
+        setCloudSyncIndicator(`Menyimpan ke Spreadsheet (${q.length})...`, 'syncing');
         let syncedAny = false;
         try {
           while (q.length > 0) {
@@ -6645,7 +6515,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
           if (syncedAny && q.length === 0) {
             const hhmm = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-            setCloudSyncIndicator(`Live Sync Cloud ✓ (${hhmm})`, 'done');
+            setCloudSyncIndicator(`Tersimpan di Spreadsheet ✓ (${hhmm})`, 'done');
           }
         } finally {
           _syncFlushing = false;
@@ -7097,7 +6967,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const syncLbl = document.getElementById('liveSyncLabel');
         if (syncLbl && (syncLbl.textContent.includes('Pratinjau') || syncLbl.textContent.includes('Menyambung') || syncLbl.textContent.includes('Memuat'))) {
           const cntLive = getPeriodAttacklist(false).length;
-          setSyncProgress(100, 'Live Sync Cloud', 'live');
+          setSyncProgress(100, `Live Matrix CFAM (${cntLive.toLocaleString('id-ID')} VIN unik)`, 'live');
         }
       }
 
@@ -7359,35 +7229,6 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const isViewingHistory = Boolean(state.period && state.period < '2026-12');
             if (!hasCurrent && !isViewingHistory && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
-            // Isi otomatis Actual CPUS histori dari Master AO Report (Kolom EF) untuk bulan yang belum punya upload Laporan Revenue Unit (424A)
-            if (json.aoHistoryCpus && typeof json.aoHistoryCpus === 'object') {
-              const prevPAo = state.period;
-              Object.entries(json.aoHistoryCpus).forEach(([pKey, ao]) => {
-                if (!ao || !(Number(ao.validCpus) > 0)) return;
-                ensure424aStore();
-                const localB = state.dms424aByPeriod[pKey];
-                const hasUploaded424 = Boolean(localB && localB.source !== 'AO_REPORT' && ((localB.rows && localB.rows.length > 0) || (localB.summary && localB.summary.validCpus > 0)));
-                const hasCloud424 = Boolean(json.monthly424a && json.monthly424a[pKey] && Number(json.monthly424a[pKey].validCpus) > 0);
-                if (hasUploaded424 || hasCloud424) return;
-                state.period = pKey;
-                const pl = getActivePlan();
-                pl.bookingInitActual = Number(ao.bookingInitActual) || 0;
-                pl.walkInActual = Number(ao.walkInActual) || 0;
-                state.dms424aByPeriod[pKey] = {
-                  rows: [],
-                  source: 'AO_REPORT',
-                  updatedAt: ao.updatedAt || 'Master AO Report (Kolom EF)',
-                  fileName: 'Master AO Report (Kolom EF)',
-                  summary: {
-                    validCpus: Number(ao.validCpus) || 0,
-                    caiCount: Number(ao.caiCount) || 0,
-                    bookInitCount: Number(ao.bookingInitActual) || 0,
-                    walkInCount: Number(ao.walkInActual) || 0
-                  }
-                };
-              });
-              state.period = prevPAo;
-            }
             if (json.monthly424a && typeof json.monthly424a === 'object') {
               Object.entries(json.monthly424a).forEach(([pKey, val]) => {
                 if (!val) return;
@@ -7422,7 +7263,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const dupLocal = deduplicateStateAttacklist();
             saveState();
             renderAll();
-            setSyncProgress(100, 'Live Sync Cloud', 'live');
+            setSyncProgress(100, `Live Job Sheet (${state.attacklist.filter(u => u.period === state.period).length.toLocaleString('id-ID')} VIN unik)`, 'live');
             showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit.`);
             return;
           }
@@ -7432,7 +7273,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           console.warn('Live Job Sheet sync warning:', err && err.message ? err.message : err);
           if (cfamPurwokertoCache.length > 0) {
             const cntLive = getPeriodAttacklist(false).length;
-            setSyncProgress(100, 'Live Sync Cloud', 'live');
+            setSyncProgress(100, `Live CFAM (${cntLive.toLocaleString('id-ID')} VIN • Job Sheet offline)`, 'live');
           } else {
             setSyncProgress(100, 'Menyambung CFAM Live...', 'loading');
             loadCfamCsvUltraFast().then(ok => {
