@@ -2665,6 +2665,141 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       const DMS_KEY_MASUK = 'jump_pwt_masuk_by_period_v2';
       const DMS_KEY_BOOK  = 'jump_pwt_book_by_period_v2';
       const DMS_KEY_424A  = 'jump_pwt_424a_by_period_v2';
+      const PROGRESS_STORE_KEY = 'jump_pwt_progress_v1';
+
+      // Libur Nasional Indonesia 2026-2027 (YYYY-MM-DD) agar perhitungan Hari Kerja (Senin-Sabtu) akurat
+      const ID_NATIONAL_HOLIDAYS = new Set([
+        '2026-01-01','2026-01-16','2026-02-17','2026-03-19','2026-03-20','2026-03-21','2026-04-03',
+        '2026-05-01','2026-05-14','2026-05-27','2026-05-31','2026-06-01','2026-06-16','2026-08-17',
+        '2026-08-25','2026-12-25',
+        '2027-01-01','2027-01-05','2027-02-06','2027-03-09','2027-03-10','2027-03-11','2027-03-26',
+        '2027-05-01','2027-05-06','2027-05-16','2027-05-20','2027-06-01','2027-06-06','2027-08-17',
+        '2027-08-15','2027-12-25'
+      ]);
+
+      function getTodayIsoLocal() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      // Hitung Hari Kerja (Senin-Sabtu minus Minggu & Libur Nasional) sesuai tanggal saat ini
+      function computeWorkingDaysForPeriod(periodStr) {
+        const m = String(periodStr || '').match(/^(\d{4})-(\d{2})$/);
+        const now = new Date();
+        const yr = m ? Number(m[1]) : now.getFullYear();
+        const mo = m ? Number(m[2]) : (now.getMonth() + 1); // 1-12
+        const daysInMonth = new Date(yr, mo, 0).getDate();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const pYm = `${yr}-${String(mo).padStart(2, '0')}`;
+        const todayDay = now.getDate();
+
+        let totalHK = 0;
+        let elapsedHK = 0;
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dt = new Date(yr, mo - 1, day);
+          const dow = dt.getDay(); // 0 = Minggu
+          const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const isWorkDay = (dow !== 0) && !ID_NATIONAL_HOLIDAYS.has(iso);
+          if (isWorkDay) {
+            totalHK++;
+            if (pYm < curYm) elapsedHK++;
+            else if (pYm === curYm && day <= todayDay) elapsedHK++;
+          }
+        }
+        totalHK = Math.max(1, totalHK);
+        if (pYm > curYm) elapsedHK = 1;
+        else elapsedHK = Math.max(1, Math.min(totalHK, elapsedHK));
+        return { totalHK, elapsedHK, todayIso: getTodayIsoLocal() };
+      }
+
+      function loadProgressStore() {
+        try {
+          const raw = localStorage.getItem(PROGRESS_STORE_KEY);
+          return raw ? (JSON.parse(raw) || {}) : {};
+        } catch (e) { return {}; }
+      }
+
+      function saveProgressStore(map) {
+        try { localStorage.setItem(PROGRESS_STORE_KEY, JSON.stringify(map || {})); } catch (e) {}
+      }
+
+      function getUnitProgressKey(u) {
+        const p = String((u && u.period) || state.period || '2026-12').trim();
+        const vin = String((u && u.vin) || '').trim().toUpperCase();
+        if (vin && vin !== '-' && vin.length >= 6) return `${p}|${vin}`;
+        return `${p}|ID:${String((u && u.id) || '')}`;
+      }
+
+      // Simpan setiap update progress reminder MRA maupun TMS secara permanen (Lokal + Timestamp)
+      function recordUnitProgress(u) {
+        if (!u) return;
+        const map = loadProgressStore();
+        const key = getUnitProgressKey(u);
+        u.updatedAt = Date.now();
+        map[key] = {
+          period: u.period || state.period || '2026-12',
+          vin: String(u.vin || '').trim().toUpperCase(),
+          id: u.id || '',
+          status: u.status || 'Belum Dihubungi',
+          waDate: u.waDate || '',
+          callDate: u.callDate || '',
+          connDate: u.connDate || '',
+          contDate: u.contDate || '',
+          bookDate: u.bookDate || '',
+          showDate: u.showDate || '',
+          noWo: u.noWo || '',
+          reason: u.reason || '',
+          notes: u.notes || '',
+          mra: u.mra || '',
+          pushedToTms: Boolean(u.pushedToTms) || String(u.notes || '').includes('[PUSH TMS]'),
+          updatedAt: u.updatedAt
+        };
+        saveProgressStore(map);
+      }
+
+      // Terapkan ulang seluruh progress tersimpan (Cloud + Lokal) agar tidak pernah hilang saat refresh/sync
+      function applySavedProgressOverlays(cloudMap) {
+        const localMap = loadProgressStore();
+        const merged = { ...localMap };
+        if (cloudMap && typeof cloudMap === 'object') {
+          Object.entries(cloudMap).forEach(([k, cv]) => {
+            if (!cv) return;
+            const lv = merged[k];
+            if (!lv || (Number(cv.updatedAt) || 0) >= (Number(lv.updatedAt) || 0)) {
+              merged[k] = cv;
+            }
+          });
+          saveProgressStore(merged);
+        }
+        if (!Array.isArray(state.attacklist) || Object.keys(merged).length === 0) return;
+        state.attacklist.forEach(u => {
+          const key = getUnitProgressKey(u);
+          const ov = merged[key] || merged[`${u.period || state.period}|ID:${u.id}`];
+          if (!ov) return;
+          if (ov.waDate !== undefined && ov.waDate !== '') u.waDate = ov.waDate;
+          if (ov.callDate !== undefined && ov.callDate !== '') u.callDate = ov.callDate;
+          if (ov.connDate !== undefined && ov.connDate !== '') u.connDate = ov.connDate;
+          if (ov.contDate !== undefined && ov.contDate !== '') u.contDate = ov.contDate;
+          if (ov.bookDate !== undefined && ov.bookDate !== '') u.bookDate = ov.bookDate;
+          if (ov.showDate !== undefined && ov.showDate !== '') u.showDate = ov.showDate;
+          if (ov.noWo !== undefined && ov.noWo !== '') u.noWo = ov.noWo;
+          if (ov.reason !== undefined && ov.reason !== '') u.reason = ov.reason;
+          if (ov.notes !== undefined && ov.notes !== '') u.notes = ov.notes;
+          if (ov.mra !== undefined && ov.mra !== '') u.mra = ov.mra;
+          if (ov.pushedToTms) u.pushedToTms = true;
+          const ovRk = STATUS_RANK[ov.status] || 0;
+          const curRk = STATUS_RANK[u.status] || 0;
+          if (ovRk > curRk) u.status = ov.status;
+          if (u.noWo) u.status = 'CAI (No WO)';
+          else if (u.showDate && (STATUS_RANK[u.status] || 0) < 6) u.status = 'Show';
+          else if (u.bookDate && (STATUS_RANK[u.status] || 0) < 5) u.status = 'Booking';
+          else if (u.contDate && (STATUS_RANK[u.status] || 0) < 4) u.status = 'Contacted';
+          else if (u.connDate && (STATUS_RANK[u.status] || 0) < 3) u.status = 'Connected';
+          else if (u.callDate && (STATUS_RANK[u.status] || 0) < 2) u.status = 'Call';
+          else if (u.waDate && (STATUS_RANK[u.status] || 0) < 1) u.status = 'WA Blast';
+          u.updatedAt = Math.max(Number(u.updatedAt) || 0, Number(ov.updatedAt) || 0);
+        });
+      }
 
       function loadState() {
         let base = getDefaultState();
@@ -2845,7 +2980,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             } : { ...RATIO_PRESETS.threeMonth }
           };
         }
-        return state.planningByPeriod[state.period];
+        const activePlanObj = state.planningByPeriod[state.period];
+        if (activePlanObj) {
+          const hkAuto = computeWorkingDaysForPeriod(state.period);
+          if (activePlanObj.elapsedHKAutoDate !== hkAuto.todayIso) {
+            activePlanObj.elapsedHK = hkAuto.elapsedHK;
+            if (!activePlanObj.manualTotalHK) activePlanObj.totalHK = hkAuto.totalHK;
+            activePlanObj.elapsedHKAutoDate = hkAuto.todayIso;
+          }
+        }
+        return activePlanObj;
       }
 
       const ATTACKLIST_DEDUP_PRIORITY = {
@@ -3015,6 +3159,17 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const mtdTargetCai = Math.round((totalCaiProjection / totalHK) * elapsedHK);
         const bookingInitActual = Math.round((Number(plan.bookingInitActual) || 0) * mraShare);
         const walkInActual = Math.round((Number(plan.walkInActual) || 0) * mraShare);
+        // Jika 424A bulan ini sudah diupload, pastikan Actual CAI selaras dengan klasifikasi CAI 424A sehingga CAI + BookInit + WalkIn = Total CPUS 424A (misal 96 + 67 + 116 = 279!)
+        const bucket424 = (state.dms424aByPeriod && state.dms424aByPeriod[state.period]) ? state.dms424aByPeriod[state.period] : null;
+        const cai424 = (bucket424 && bucket424.summary && typeof bucket424.summary.caiCount === 'number')
+          ? Math.round(bucket424.summary.caiCount * mraShare)
+          : 0;
+        const effectiveCai = Math.max(fCai, cai424);
+        if (effectiveCai > fCai) {
+          const diffCai = effectiveCai - fCai;
+          tcareActCai += diffCai;
+          fCai = effectiveCai;
+        }
         const actualCpus = fCai + bookingInitActual + walkInActual;
 
         const gapCpusFull = actualCpus - targetCpus;
@@ -3172,7 +3327,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         gapPaceEl.textContent = `${m.gapPace >= 0 ? '+' : ''}${m.gapPace.toFixed(1)}/hr`;
         gapPaceEl.className = m.gapPace >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
 
-        document.getElementById('badgePendingCount').textContent = m.pendingCount;
+        document.getElementById('badgePendingCount').textContent = m.totalAttacklist.toLocaleString('id-ID');
 
         renderMonitoringCharts(m);
       }
@@ -4335,7 +4490,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               if (rk <= 1 && (item.prio === 'Prio. 1A' || item.attackType === 'CR7 / Saran Perbaikan')) slaDue++;
             }
           });
-          const bP = document.getElementById('badgePendingCount'); if (bP) bP.textContent = pend;
+          const bP = document.getElementById('badgePendingCount'); if (bP) bP.textContent = items.length.toLocaleString('id-ID');
           const bT = document.getElementById('badgeTmsCount'); if (bT) bT.textContent = tmsDue;
           const bK = document.getElementById('badgeKabengAlert'); if (bK) bK.textContent = slaDue;
         } catch (e) {}
@@ -4345,6 +4500,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         try { renderMraSelectors(); } catch (e) {}
         const gp = document.getElementById('globalPeriod');
         if (gp) gp.value = state.period;
+        try {
+          ensure424aStore();
+          const b424 = state.dms424aByPeriod && state.dms424aByPeriod[state.period];
+          if (b424 && Array.isArray(b424.rows) && b424.rows.length > 0) {
+            classifyAndSync424a(false);
+          }
+        } catch (e) {}
         updateSidebarBadgesLite();
         const tab = state.activeTab || 'monitoring';
         try {
@@ -4572,7 +4734,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         plan.targetTgpM = Math.max(0, Number(document.getElementById('planTargetTgp').value) || 0);
         plan.targetPsdnM = Math.max(0, Number(document.getElementById('planTargetPsdn').value) || 0);
         plan.totalHK = Math.max(1, Number(document.getElementById('planTotalHK').value) || 25);
+        plan.manualTotalHK = true;
         plan.elapsedHK = Math.min(plan.totalHK, Math.max(1, Number(document.getElementById('planElapsedHK').value) || 1));
+        plan.elapsedHKAutoDate = getTodayIsoLocal();
         plan.nonBookingRatio = Math.min(90, Math.max(0, Number(document.getElementById('planNonBookingRatio').value) || 0));
         plan.bookingInitActual = Math.max(0, Number(document.getElementById('planBookingInitActual').value) || 0);
         plan.walkInActual = Math.max(0, Number(document.getElementById('planWalkInActual').value) || 0);
@@ -4749,6 +4913,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             if (unit.contDate) newRk = Math.max(newRk, 4);
             unit.status = STATUS_ORDER[newRk];
           }
+          recordUnitProgress(unit);
           saveState();
           mirrorToJumpSheet('upsertUnit', unit);
           renderMonitoring();
@@ -4761,6 +4926,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const unit = state.attacklist.find(u => u.id === reasonSel.dataset.reasonId);
           if (!unit) return;
           unit.reason = reasonSel.value;
+          recordUnitProgress(unit);
           saveState();
           mirrorToJumpSheet('upsertUnit', unit);
           renderFunnel();
@@ -4842,6 +5008,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           state.attacklist.unshift(payload);
           showToast(`${payload.customer} ditambahkan ke ${payload.attackType}.`);
         }
+        recordUnitProgress(payload);
         saveState();
         mirrorToJumpSheet('upsertUnit', payload);
         closeUnitModal();
@@ -4860,12 +5027,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       document.getElementById('btnWaMarkContacted').addEventListener('click', () => {
         const unit = state.attacklist.find(u => u.id === currentWaUnitId);
         if (!unit) return;
-        if (unit.status === 'Belum Dihubungi') {
-          unit.status = 'WA Blast';
-          saveState();
-          renderAll();
-          showToast(`${unit.customer} ditandai WA Blast.`);
+        const todayStr = getTodayIsoLocal();
+        const isTmsModal = String(document.getElementById('waTargetMeta')?.textContent || '').includes('TMS Offer');
+        if (!unit.waDate) unit.waDate = todayStr;
+        if ((STATUS_RANK[unit.status] || 0) < 1) unit.status = 'WA Blast';
+        if (isTmsModal) {
+          unit.notes = `[TMS: Dihubungi WA TMS] ` + (unit.notes || '').replace(/^\[TMS:[^\]]+\]\s*/, '');
         }
+        recordUnitProgress(unit);
+        saveState();
+        mirrorToJumpSheet('upsertUnit', unit);
+        renderAll();
+        showToast(isTmsModal ? `Progress WA TMS (${unit.customer}) tersimpan permanen.` : `Progress WA Blast (${unit.customer}) tersimpan permanen.`);
         closeWaModal();
       });
 
@@ -5514,6 +5687,14 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           return { ...r, sbe, grp, lub, category, badgeHtml };
         });
 
+        if (validCpus > 0 && state.dms424aByPeriod[curPeriod]) {
+          state.dms424aByPeriod[curPeriod].summary = { validCpus, caiCount, bookInitCount, walkInCount };
+          const activePl = getActivePlan();
+          if (activePl) {
+            activePl.bookingInitActual = bookInitCount;
+            activePl.walkInActual = walkInCount;
+          }
+        }
         if (autoUpdatePlan && validCpus > 0) {
           const plan = getActivePlan();
           plan.bookingInitActual = bookInitCount;
@@ -5610,7 +5791,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             if (hdrIdx < 0) throw new Error('Header Laporan 424A (No. Invoice, No. WO, SBE, GRP, LUB) tidak ditemukan.');
 
             const hdr = aoa[hdrIdx].map(c => String(c || '').trim().toLowerCase());
-            const findCol = pats => hdr.findIndex(h => pats.some(p => h === p || h.includes(p)));
+            const findCol = pats => { const ex = hdr.findIndex(h => pats.some(p => h === p)); return ex >= 0 ? ex : hdr.findIndex(h => pats.some(p => h.includes(p))); };
             const cNo = findCol(['no.']);
             const cInv = findCol(['no. invoice', 'invoice']);
             const cNopol = findCol(['no. polisi', 'nopol']);
@@ -6316,6 +6497,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
         // Hapus data contoh/dummy (seed) begitu data Live CFAM sudah masuk agar tidak pernah tercampur!
         state.attacklist = state.attacklist.filter(u => !/^u\d+$/.test(String(u.id || '')) && !String(u.id || '').startsWith('seed_'));
+        applySavedProgressOverlays(null);
         deduplicateStateAttacklist();
         updateCfamM1M2Buttons(availM1, availM2);
         saveState();
@@ -6570,10 +6752,24 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 if (!localB || !localB.rows || localB.rows.length === 0) {
                   if (typeof val.bookingInitActual === 'number') pl.bookingInitActual = val.bookingInitActual;
                   if (typeof val.walkInActual === 'number') pl.walkInActual = val.walkInActual;
+                  if (typeof val.validCpus === 'number' && val.validCpus > 0) {
+                    state.dms424aByPeriod[pKey] = {
+                      rows: [],
+                      updatedAt: val.updatedAt || '',
+                      fileName: val.fileName || '424a.xls',
+                      summary: {
+                        validCpus: Number(val.validCpus) || 0,
+                        caiCount: Number(val.caiCount) || 0,
+                        bookInitCount: Number(val.bookingInitActual) || 0,
+                        walkInCount: Number(val.walkInActual) || 0
+                      }
+                    };
+                  }
                 }
                 state.period = prevP;
               });
             }
+            applySavedProgressOverlays(json.webProgress || null);
             const dupLocal = deduplicateStateAttacklist();
             saveState();
             renderAll();
@@ -6914,6 +7110,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const unit = state.attacklist.find(u => u.id === sel.dataset.picId);
         if (!unit) return;
         unit.mra = sel.value;
+        recordUnitProgress(unit);
         saveState();
         mirrorToJumpSheet('upsertUnit', unit);
         renderKabengCommand();
@@ -6940,6 +7137,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
           showToast(`${unit.customer} berhasil di-push ke antrean Reminder TMS!`);
         }
+        recordUnitProgress(unit);
         saveState();
         mirrorToJumpSheet('upsertUnit', unit);
         renderExecution();
@@ -6960,6 +7158,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (!unit) return;
         unit.tmsStatus = sel.value;
         unit.notes = `[TMS: ${sel.value}] ` + (unit.notes || '').replace(/^\[TMS:[^\]]+\]\s*/, '');
+        recordUnitProgress(unit);
         saveState();
         mirrorToJumpSheet('upsertUnit', unit);
         showToast(`Status TMS ${unit.customer} diperbarui: ${sel.value}`);
@@ -8181,7 +8380,8 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         if (historyInFlight.has(targetPeriod)) {
           if (!silent) showToast(`Menyelesaikan muatan arsip ${targetPeriod}...`, 'info');
           await historyInFlight.get(targetPeriod);
-          if (state.period === targetPeriod) renderAll();
+          if (state.period === targetPeriod) applySavedProgressOverlays(null);
+      renderAll();
           return;
         }
 
