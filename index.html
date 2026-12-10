@@ -3102,8 +3102,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         );
         for (const item of sorted) {
           if (item.period !== state.period) continue;
-          // Exclude T-CARE unit yang sudah Expired (>36 bln DEC) agar total di badge, Planning, Funnel & Execution 100% konsisten (hanya aktif!)
-          if (!String(item.id || '').startsWith('hist_') && (item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other')) {
+          // Hanya exclude T-CARE Expired untuk baris tambahan CFAM (cfam_); baris yang memang ada di Job Sheet (live_) & Histori (hist_) tetap utuh agar angka 100% stabil!
+          if (String(item.id || '').startsWith('cfam_') && (item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other')) {
             if (getTcareDueStatus(item) === 'Expired') continue;
           }
           const isHistRow = String(item.id || '').startsWith('hist_');
@@ -5028,6 +5028,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         saveState();
         renderAll();
         loadHistoryPeriodOnDemand(state.period);
+        loadDmsTablesFromCloud(state.period);
       });
 
       document.getElementById('globalMraFilter').addEventListener('change', e => {
@@ -6096,6 +6097,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           state.dmsUnitMasukByPeriod[curP] = { rows: parsed, updatedAt: ts, fileName: file.name };
           state.dmsUnitMasuk = parsed;
           saveDmsMonthlyStore();
+          syncDmsTableToCloud('unitMasuk', curP, parsed, file.name, ts);
           runAutoLookupToAttacklist();
           ensure424aStore();
           if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
@@ -6264,6 +6266,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             updatedAt: state.dms424aByPeriod[curPeriod].updatedAt,
             fileName: state.dms424aByPeriod[curPeriod].fileName
           });
+          syncDmsTableToCloud('424a', curPeriod, state.dms424aByPeriod[curPeriod].rows || [], state.dms424aByPeriod[curPeriod].fileName || '424a.xls', state.dms424aByPeriod[curPeriod].updatedAt || '');
         }
 
         // Jika baris detail belum ada lokal (misal baru pulih dari Cloud Summary), pakai summary tersimpan agar tidak jadi 0!
@@ -6470,6 +6473,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           state.dmsBookingByPeriod[curP] = { rows: cleanParsed, updatedAt: ts, fileName: file.name };
           state.dmsBooking = cleanParsed;
           saveDmsMonthlyStore();
+          syncDmsTableToCloud('booking', curP, cleanParsed, file.name, ts);
           runAutoLookupToAttacklist();
           ensure424aStore();
           if (state.dms424aByPeriod[curP] && state.dms424aByPeriod[curP].rows && state.dms424aByPeriod[curP].rows.length > 0) {
@@ -6714,6 +6718,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           else q.push(payload);
         } else if (action === 'savePlanSettings' && data && data.period) {
           const existIdx = q.findIndex(item => item.action === 'savePlanSettings' && item.data && item.data.period === data.period);
+          if (existIdx >= 0) q[existIdx] = payload;
+          else q.push(payload);
+        } else if (action === 'saveDmsTable' && data && data.period && data.table) {
+          const existIdx = q.findIndex(item => item.action === 'saveDmsTable' && item.data && item.data.period === data.period && item.data.table === data.table);
           if (existIdx >= 0) q[existIdx] = payload;
           else q.push(payload);
         } else {
@@ -7353,6 +7361,69 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
       }
 
+      function syncDmsTableToCloud(table, period, rows, fileName, updatedAt) {
+        if (!table || !period || !Array.isArray(rows)) return;
+        mirrorToJumpSheet('saveDmsTable', {
+          table,
+          period,
+          rows,
+          fileName: fileName || '',
+          updatedAt: updatedAt || new Date().toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' })
+        });
+      }
+
+      async function loadDmsTablesFromCloud(targetPeriod) {
+        const p = targetPeriod || state.period || getCurrentYearMonth();
+        try {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 30000);
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadDmsTables&period=${encodeURIComponent(p)}&t=${Date.now()}`, { signal: ctrl.signal });
+          clearTimeout(tid);
+          if (!resp.ok) return;
+          const json = await resp.json();
+          if (!json || json.status !== 'ok' || !json.tables) return;
+          const tbls = json.tables;
+          let changed = false;
+
+          // Unit Masuk
+          if (tbls.unitMasuk && Array.isArray(tbls.unitMasuk.rows) && tbls.unitMasuk.rows.length > 0) {
+            state.dmsUnitMasukByPeriod[p] = { rows: tbls.unitMasuk.rows, fileName: tbls.unitMasuk.fileName || 'Cloud', updatedAt: tbls.unitMasuk.updatedAt || '' };
+            changed = true;
+          } else if (state.dmsUnitMasukByPeriod[p] && Array.isArray(state.dmsUnitMasukByPeriod[p].rows) && state.dmsUnitMasukByPeriod[p].rows.length > 0) {
+            // Auto-migrasi lokal -> Cloud jika Cloud masih kosong
+            syncDmsTableToCloud('unitMasuk', p, state.dmsUnitMasukByPeriod[p].rows, state.dmsUnitMasukByPeriod[p].fileName, state.dmsUnitMasukByPeriod[p].updatedAt);
+          }
+
+          // Informasi Booking
+          if (tbls.booking && Array.isArray(tbls.booking.rows) && tbls.booking.rows.length > 0) {
+            state.dmsBookingByPeriod[p] = { rows: tbls.booking.rows, fileName: tbls.booking.fileName || 'Cloud', updatedAt: tbls.booking.updatedAt || '' };
+            changed = true;
+          } else if (state.dmsBookingByPeriod[p] && Array.isArray(state.dmsBookingByPeriod[p].rows) && state.dmsBookingByPeriod[p].rows.length > 0) {
+            syncDmsTableToCloud('booking', p, state.dmsBookingByPeriod[p].rows, state.dmsBookingByPeriod[p].fileName, state.dmsBookingByPeriod[p].updatedAt);
+          }
+
+          // Laporan 424A (Laporan Revenue Unit)
+          if (tbls['424a'] && Array.isArray(tbls['424a'].rows) && tbls['424a'].rows.length > 0) {
+            ensure424aStore();
+            const existingSummary = (state.dms424aByPeriod[p] && state.dms424aByPeriod[p].summary) ? state.dms424aByPeriod[p].summary : undefined;
+            state.dms424aByPeriod[p] = { rows: tbls['424a'].rows, fileName: tbls['424a'].fileName || '424a.xls', updatedAt: tbls['424a'].updatedAt || '', summary: existingSummary };
+            changed = true;
+          } else if (state.dms424aByPeriod && state.dms424aByPeriod[p] && Array.isArray(state.dms424aByPeriod[p].rows) && state.dms424aByPeriod[p].rows.length > 0) {
+            syncDmsTableToCloud('424a', p, state.dms424aByPeriod[p].rows, state.dms424aByPeriod[p].fileName, state.dms424aByPeriod[p].updatedAt);
+          }
+
+          if (changed && state.period === p) {
+            ensureDmsArrays();
+            saveDmsMonthlyStore();
+            if (typeof runAutoLookupToAttacklist === 'function') runAutoLookupToAttacklist();
+            if (tbls['424a'] && tbls['424a'].rows && tbls['424a'].rows.length > 0 && typeof classifyAndSync424a === 'function') {
+              classifyAndSync424a(false);
+            }
+            renderAll();
+          }
+        } catch (e) {}
+      }
+
       async function fetchAoMonthlyCpusNonBlocking() {
         try {
           const ctrl = new AbortController();
@@ -7459,6 +7530,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 state.period = prevP;
               });
             }
+            // Auto-migrasi 1x: jika DB_SETTINGS_WEB di Cloud masih kosong untuk bulan berjalan sementara browser ini punya setting lokal, langsung unggah ke Cloud!
+            try {
+              const curPKey = state.period || getCurrentYearMonth();
+              const hasServerPlan = Boolean(json.planSettings && json.planSettings[curPKey] && json.planSettings[curPKey].targetUE > 0);
+              if (!hasServerPlan && state.plans && state.plans[curPKey]) {
+                const lp = state.plans[curPKey];
+                const isCustomized = (Number(lp.wip) !== 100 || Number(lp.estWalkIn) !== 630 || Number(lp.targetUE) !== 1486);
+                if (isCustomized && typeof syncActivePlanSettingsToCloud === 'function') {
+                  syncActivePlanSettingsToCloud();
+                }
+              }
+            } catch (eMig) {}
             if (json.monthly424a && typeof json.monthly424a === 'object') {
               Object.entries(json.monthly424a).forEach(([pKey, val]) => {
                 if (!val) return;
@@ -9225,6 +9308,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       }
 
       loadLiveJobSheetData();
+      loadDmsTablesFromCloud(state.period);
       setTimeout(() => { fetchLiveTCarePmRate(); }, 2500);
       setTimeout(() => { fetchLiveHistorySummary(); }, 3500);
     })();
