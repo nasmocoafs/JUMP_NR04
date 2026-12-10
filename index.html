@@ -3247,10 +3247,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
         const mtdTargetCpus = Math.round((targetCpus / totalHK) * elapsedHK);
         const mtdTargetCai = Math.round((totalCaiProjection / totalHK) * elapsedHK);
-        const bookingInitActual = Math.round((Number(plan.bookingInitActual) || 0) * mraShare);
-        const walkInActual = Math.round((Number(plan.walkInActual) || 0) * mraShare);
-        // Jika 424A bulan ini sudah diupload, pastikan Actual CAI selaras dengan klasifikasi CAI 424A sehingga CAI + BookInit + WalkIn = Total CPUS 424A (misal 96 + 67 + 116 = 279!)
+        let bookingInitActual = Math.round((Number(plan.bookingInitActual) || 0) * mraShare);
+        let walkInActual = Math.round((Number(plan.walkInActual) || 0) * mraShare);
+        // Jika 424A bulan ini sudah diupload, pastikan Actual CAI selaras dengan klasifikasi CAI 424A sehingga CAI + BookInit + WalkIn = Total CPUS 424A
         const bucket424 = (state.dms424aByPeriod && state.dms424aByPeriod[state.period]) ? state.dms424aByPeriod[state.period] : null;
+        const hasManual424 = Boolean(bucket424 && bucket424.summary && bucket424.summary.validCpus > 0);
         const cai424 = (bucket424 && bucket424.summary && typeof bucket424.summary.caiCount === 'number')
           ? Math.round(bucket424.summary.caiCount * mraShare)
           : 0;
@@ -3259,6 +3260,15 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const diffCai = effectiveCai - fCai;
           tcareActCai += diffCai;
           fCai = effectiveCai;
+        }
+        // Sinkronisasi ketat Actual CPUS bulan histori dengan Master AO Report (Col EF & Booking Initiative Col EM)
+        // Strict: HANYA berlaku untuk bulan histori (< bulan berjalan) & tidak menimpa upload 424A manual
+        const isHistPeriod = Boolean(state.period && state.period < getCurrentYearMonth());
+        const aoRec = (isHistPeriod && !hasManual424 && state.aoMonthlyCpus) ? state.aoMonthlyCpus[state.period] : null;
+        if (aoRec && Number(aoRec.actualCpus) > 0) {
+          const aoCpusScaled = Math.round(Number(aoRec.actualCpus) * mraShare);
+          bookingInitActual = Math.round((Number(aoRec.bookingInit) || 0) * mraShare);
+          walkInActual = Math.max(0, aoCpusScaled - fCai - bookingInitActual);
         }
         const actualCpus = fCai + bookingInitActual + walkInActual;
 
@@ -7321,6 +7331,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             cfamPurwokertoCache = cachedCfam;
             applyInstantCfamPmRate();
           }
+          if (cachedLive && cachedLive.aoMonthlyCpus && typeof cachedLive.aoMonthlyCpus === 'object') {
+            state.aoMonthlyCpus = cachedLive.aoMonthlyCpus;
+          }
           if (cachedLive && Array.isArray(cachedLive.attacklist) && cachedLive.attacklist.length > 0) {
             const keepHistHyd = (state.attacklist || []).filter(u => String(u.id || '').startsWith('hist_'));
             state.attacklist = cachedLive.attacklist.concat(keepHistHyd);
@@ -7352,7 +7365,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const json = await resp.json();
           clearInterval(timer);
           if (json && json.status === 'ok' && Array.isArray(json.attacklist)) {
-            idbSet('live_jobsheet_v1', { attacklist: json.attacklist, webProgress: json.webProgress || null, ts: Date.now() });
+            if (json.aoMonthlyCpus && typeof json.aoMonthlyCpus === 'object') {
+              state.aoMonthlyCpus = json.aoMonthlyCpus;
+            }
+            idbSet('live_jobsheet_v1', { attacklist: json.attacklist, webProgress: json.webProgress || null, aoMonthlyCpus: state.aoMonthlyCpus || {}, ts: Date.now() });
             const keepHistLive = (state.attacklist || []).filter(u => String(u.id || '').startsWith('hist_'));
             state.attacklist = json.attacklist.map((u, idx) => ({
               ...u,
@@ -7405,6 +7421,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             renderAll();
             setSyncProgress(100, 'Live Sync Cloud', 'live');
             showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit.`);
+            if (state.period && state.period < getCurrentYearMonth()) {
+              loadHistoryPeriodOnDemand(state.period, false, true);
+            }
             return;
           }
           throw new Error('Format live belum aktif');
@@ -9058,42 +9077,49 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         }
       }
 
-      async function loadHistoryPeriodOnDemand(targetPeriod, silent) {
+      async function loadHistoryPeriodOnDemand(targetPeriod, silent, forceRefresh) {
         if (!targetPeriod) return;
         const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod).length;
-        if (alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
-        if (silent && emptyHistoryPeriods.has(targetPeriod)) return;
+        if (silent && !forceRefresh && alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
+        if (silent && !forceRefresh && emptyHistoryPeriods.has(targetPeriod)) return;
 
-        // 1. Cek sessionStorage & IndexedDB cache terlebih dahulu -> INSTAN!
-        try {
-          const cached = sessionStorage.getItem('jump_hist_p2_' + targetPeriod);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              applyLoadedHistoryRows(targetPeriod, parsed, silent);
-              return;
+        // 1. Hydrate instan dari sessionStorage / IndexedDB terlebih dahulu agar layar langsung tampil
+        let hadInstantCache = alreadyCount >= 20;
+        if (!hadInstantCache) {
+          try {
+            const cached = sessionStorage.getItem('jump_hist_p2_' + targetPeriod);
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                applyLoadedHistoryRows(targetPeriod, parsed, true);
+                hadInstantCache = true;
+              }
             }
-          }
-          const idbCached = await idbGet('hist_p2_' + targetPeriod);
-          if (Array.isArray(idbCached) && idbCached.length > 0) {
-            applyLoadedHistoryRows(targetPeriod, idbCached, silent);
-            return;
-          }
-        } catch (e) {}
+            if (!hadInstantCache) {
+              const idbCached = await idbGet('hist_p2_' + targetPeriod);
+              if (Array.isArray(idbCached) && idbCached.length > 0) {
+                applyLoadedHistoryRows(targetPeriod, idbCached, true);
+                hadInstantCache = true;
+              }
+            }
+          } catch (e) {}
+        }
+        // Jika hanya background prefetch (silent), cukup pakai cache agar hemat kuota
+        if (silent && !forceRefresh && hadInstantCache) return;
 
         // Jika sudah sedang di-prefetch di latar belakang, tunggu promise yang sama (anti-dobel fetch)
         if (historyInFlight.has(targetPeriod)) {
-          if (!silent) showToast(`Menyelesaikan muatan arsip ${targetPeriod}...`, 'info');
+          if (!silent) showToast(`Menyinkronkan arsip terbaru ${targetPeriod}...`, 'info');
           await historyInFlight.get(targetPeriod);
-          if (state.period === targetPeriod) applySavedProgressOverlays(null);
-      renderAll();
+          if (state.period === targetPeriod) { applySavedProgressOverlays(null); renderAll(); }
           return;
         }
 
-        if (!silent) showToast(`Memuat arsip History Retention 360 (${targetPeriod})...`, 'info');
+        if (!silent && !hadInstantCache) showToast(`Memuat arsip History Retention 360 (${targetPeriod})...`, 'info');
         const reqPromise = (async () => {
           try {
-            const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}`);
+            const nocacheParam = (!silent || forceRefresh) ? '&nocache=1' : '';
+            const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}${nocacheParam}`);
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const json = await resp.json();
             if (json && json.status === 'ok' && Array.isArray(json.attacklist) && json.attacklist.length > 0) {
