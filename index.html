@@ -6660,22 +6660,28 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         } catch (_) { return []; }
       }
 
-      function writeSyncQueue(arr) {
-        try { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(arr.slice(-150))); } catch (_) {}
+      // Single shared in-memory queue so concurrent mirrorToJumpSheet() calls NEVER overwrite each other
+      // and large saveDmsTable payloads NEVER get silently dropped by localStorage QuotaExceededError.
+      const _memSyncQueue = readSyncQueue();
+
+      function persistSyncQueueBestEffort() {
+        try {
+          const smallJobs = _memSyncQueue.filter(j => j && j.action !== 'saveDmsTable').slice(-150);
+          localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(smallJobs));
+        } catch (_) {}
       }
 
       async function flushMirrorQueue() {
         if (_syncFlushing) return;
         const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
         if (!url || !url.startsWith('https://')) return;
-        let q = readSyncQueue();
-        if (!q.length) return;
+        if (!_memSyncQueue.length) return;
         _syncFlushing = true;
-        setCloudSyncIndicator(`Live Sync Cloud • Menyimpan (${q.length})...`, 'syncing');
         let syncedAny = false;
         try {
-          while (q.length > 0) {
-            const job = q[0];
+          while (_memSyncQueue.length > 0) {
+            setCloudSyncIndicator(`Live Sync Cloud • Menyimpan (${_memSyncQueue.length})...`, 'syncing');
+            const job = _memSyncQueue[0];
             try {
               const bodyStr = JSON.stringify(job);
               const opts = {
@@ -6686,20 +6692,23 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               };
               if (bodyStr.length < 48000) opts.keepalive = true;
               await fetch(url, opts);
-              q.shift();
-              writeSyncQueue(q);
+              _memSyncQueue.shift();
+              persistSyncQueueBestEffort();
               syncedAny = true;
             } catch (netErr) {
-              setCloudSyncIndicator(`Offline — ${q.length} antrean tersimpan lokal`, 'warn');
+              setCloudSyncIndicator(`Offline — ${_memSyncQueue.length} antrean tersimpan lokal`, 'warn');
               break;
             }
           }
-          if (syncedAny && q.length === 0) {
+          if (syncedAny && _memSyncQueue.length === 0) {
             const hhmm = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
             setCloudSyncIndicator(`Live Sync Cloud ✓ (${hhmm})`, 'done');
           }
         } finally {
           _syncFlushing = false;
+        }
+        if (_memSyncQueue.length > 0 && navigator.onLine !== false) {
+          setTimeout(() => flushMirrorQueue(), 400);
         }
       }
 
@@ -6710,24 +6719,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
         if (!url || !url.startsWith('https://')) return;
         const payload = { action, period: state.period, data, ts: Date.now() };
-        const q = readSyncQueue();
-        // Coalesce rapid updates for the exact same unit ID or planSettings period to avoid redundant writes
+        const startIdx = _syncFlushing ? 1 : 0; // Jangan timpa job[0] yang sedang in-flight
+        let existIdx = -1;
         if (action === 'upsertUnit' && data && data.id) {
-          const existIdx = q.findIndex(item => item.action === 'upsertUnit' && item.data && item.data.id === data.id);
-          if (existIdx >= 0) q[existIdx] = payload;
-          else q.push(payload);
+          existIdx = _memSyncQueue.findIndex((item, idx) => idx >= startIdx && item.action === 'upsertUnit' && item.data && item.data.id === data.id);
         } else if (action === 'savePlanSettings' && data && data.period) {
-          const existIdx = q.findIndex(item => item.action === 'savePlanSettings' && item.data && item.data.period === data.period);
-          if (existIdx >= 0) q[existIdx] = payload;
-          else q.push(payload);
+          existIdx = _memSyncQueue.findIndex((item, idx) => idx >= startIdx && item.action === 'savePlanSettings' && item.data && item.data.period === data.period);
         } else if (action === 'saveDmsTable' && data && data.period && data.table) {
-          const existIdx = q.findIndex(item => item.action === 'saveDmsTable' && item.data && item.data.period === data.period && item.data.table === data.table);
-          if (existIdx >= 0) q[existIdx] = payload;
-          else q.push(payload);
-        } else {
-          q.push(payload);
+          existIdx = _memSyncQueue.findIndex((item, idx) => idx >= startIdx && item.action === 'saveDmsTable' && item.data && item.data.period === data.period && item.data.table === data.table);
         }
-        writeSyncQueue(q);
+        if (existIdx >= 0) _memSyncQueue[existIdx] = payload;
+        else _memSyncQueue.push(payload);
+        persistSyncQueueBestEffort();
         flushMirrorQueue();
       }
 
@@ -7449,6 +7452,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           loadDmsTablesFromCloud(state.period)
         ]);
       }
+      window.forceRefreshLiveSync = forceRefreshLiveSync;
 
       async function loadLiveJobSheetData() {
         // 0. Instant Cache Hydration (<50ms) agar Funneling & Execution MRA langsung muncul tanpa menunggu GAS
@@ -7554,7 +7558,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 ensure424aStore();
                 const localB = state.dms424aByPeriod[pKey];
                 const hasLocalSummary = Boolean(localB && localB.summary && localB.summary.validCpus > 0);
-                if ((!localB || !localB.rows || localB.rows.length === 0) && !hasLocalSummary) {
+                if (!localB || !localB.rows || localB.rows.length === 0) {
                   if (typeof val.bookingInitActual === 'number') pl.bookingInitActual = val.bookingInitActual;
                   if (typeof val.walkInActual === 'number') pl.walkInActual = val.walkInActual;
                   if (typeof val.validCpus === 'number' && val.validCpus > 0) {
