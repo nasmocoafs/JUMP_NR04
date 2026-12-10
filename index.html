@@ -2850,6 +2850,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               }
             });
           }
+          // Pastikan seluruh bulan histori (< bulan aktif) selalu pakai baseline resmi yang identik di semua perangkat/browser (kecuali ada override Cloud di DB_SETTINGS_WEB)
+          resetHistoricalPlansToCanonical(base.planningByPeriod);
           // Bersihkan key legacy agar kuota 5MB localStorage selalu lega untuk update 424A terbaru
           ['jump_pwt_dms_monthly_v1', 'jump_nasmoco_purwokerto_v1', 'jump_nasmoco_purwokerto_v2', 'jump_nasmoco_purwokerto_v3', 'jump_nasmoco_purwokerto_v4'].forEach(k => {
             try { localStorage.removeItem(k); } catch (ek) {}
@@ -3022,30 +3024,44 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('modalConfirm').classList.add('hidden');
       }
 
+      function buildCanonicalPlanForPeriod(pKey) {
+        const hist = HISTORICAL_DATA_PENDUKUNG.find(h => h.ym === pKey);
+        const tgt = TARGET_PURWOKERTO_2026[pKey] || { cpus: 1486, revM: 2743.3, partM: 1194.1, psdnM: 797.1 };
+        const isPast = pKey < getCurrentYearMonth();
+        return {
+          targetUE: tgt.cpus,
+          wip: hist ? hist.wip : 100,
+          estWalkIn: Math.round(tgt.cpus * ((hist ? hist.nonBook : 42.3) / 100)),
+          nonBookingRatio: hist ? hist.nonBook : 42.3,
+          targetRevM: tgt.revM, targetTgpM: tgt.partM, targetPsdnM: tgt.psdnM,
+          totalHK: 25,
+          elapsedHK: isPast ? 25 : 1,
+          bookingInitActual: 0,
+          walkInActual: 0,
+          ratios: hist ? {
+            'T-CARE Same Outlet': hist.tcare,
+            'T-CARE Other': 8.8,
+            'Non PPM dan GBSB': hist.nonPpm,
+            'Lub / Ganti Oli': hist.lub,
+            'CR7 / Saran Perbaikan': hist.cr7,
+            'Program': hist.program
+          } : { ...RATIO_PRESETS.threeMonth }
+        };
+      }
+
+      function resetHistoricalPlansToCanonical(planMap) {
+        if (!planMap || typeof planMap !== 'object') return;
+        const curYm = getCurrentYearMonth();
+        HISTORICAL_DATA_PENDUKUNG.forEach(h => {
+          if (h && h.ym && h.ym < curYm) {
+            planMap[h.ym] = buildCanonicalPlanForPeriod(h.ym);
+          }
+        });
+      }
+
       function getActivePlan() {
         if (!state.planningByPeriod[state.period]) {
-          const hist = HISTORICAL_DATA_PENDUKUNG.find(h => h.ym === state.period);
-          const tgt = TARGET_PURWOKERTO_2026[state.period] || { cpus: 1486, revM: 2743.3, partM: 1194.1, psdnM: 797.1 };
-          const isPast = state.period < '2026-12';
-          state.planningByPeriod[state.period] = {
-            targetUE: tgt.cpus,
-            wip: hist ? hist.wip : 100,
-            estWalkIn: Math.round(tgt.cpus * ((hist ? hist.nonBook : 42.3) / 100)),
-            nonBookingRatio: hist ? hist.nonBook : 42.3,
-            targetRevM: tgt.revM, targetTgpM: tgt.partM, targetPsdnM: tgt.psdnM,
-            totalHK: 25,
-            elapsedHK: isPast ? 25 : 1,
-            bookingInitActual: 0,
-            walkInActual: 0,
-            ratios: hist ? {
-              'T-CARE Same Outlet': hist.tcare,
-              'T-CARE Other': 8.8,
-              'Non PPM dan GBSB': hist.nonPpm,
-              'Lub / Ganti Oli': hist.lub,
-              'CR7 / Saran Perbaikan': hist.cr7,
-              'Program': hist.program
-            } : { ...RATIO_PRESETS.threeMonth }
-          };
+          state.planningByPeriod[state.period] = buildCanonicalPlanForPeriod(state.period);
         }
         const activePlanObj = state.planningByPeriod[state.period];
         if (activePlanObj) {
@@ -7519,6 +7535,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const isViewingHistory = Boolean(state.period && state.period < '2026-12');
             if (!hasCurrent && !isViewingHistory && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
+            // Reset bulan histori ke baseline resmi dulu sebelum menimpa dengan DB_SETTINGS_WEB Cloud agar 100% seragam di semua perangkat/Incognito
+            resetHistoricalPlansToCanonical(state.planningByPeriod);
             if (json.planSettings && typeof json.planSettings === 'object') {
               Object.entries(json.planSettings).forEach(([pKey, ps]) => {
                 if (!ps) return;
@@ -7544,7 +7562,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               const curPKey = state.period || getCurrentYearMonth();
               const hasServerPlan = Boolean(json.planSettings && json.planSettings[curPKey] && json.planSettings[curPKey].targetUE > 0);
               const hasLocalSavedState = Boolean(localStorage.getItem(STORAGE_KEY));
-              if (!hasServerPlan && hasLocalSavedState && state.plans && state.plans[curPKey] && typeof syncActivePlanSettingsToCloud === 'function') {
+              if (!hasServerPlan && hasLocalSavedState && curPKey >= getCurrentYearMonth() && state.planningByPeriod && state.planningByPeriod[curPKey] && typeof syncActivePlanSettingsToCloud === 'function') {
                 syncActivePlanSettingsToCloud();
               }
             } catch (eMig) {}
