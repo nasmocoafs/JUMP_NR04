@@ -6666,7 +6666,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       async function flushMirrorQueue() {
         if (_syncFlushing) return;
-        const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_MIRROR_URL) || '').trim();
+        const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
         if (!url || !url.startsWith('https://')) return;
         let q = readSyncQueue();
         if (!q.length) return;
@@ -6707,7 +6707,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       setTimeout(() => { flushMirrorQueue(); }, 2500);
 
       function mirrorToJumpSheet(action, data) {
-        const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_MIRROR_URL) || '').trim();
+        const url = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
         if (!url || !url.startsWith('https://')) return;
         const payload = { action, period: state.period, data, ts: Date.now() };
         const q = readSyncQueue();
@@ -7009,7 +7009,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       function mergeCfamCacheIntoAttacklistAndGeo() {
         if (!cfamPurwokertoCache.length) return;
-        const activePeriod = state.period || '2026-12';
+        const activePeriod = getCurrentYearMonth();
+        // STRICT: CFAM CSV adalah data bulan berjalan — JANGAN PERNAH menyuntikkan baris CFAM ke bulan histori!
+        if (state.period && state.period < activePeriod) return;
         const parts = activePeriod.split('-');
         const evalYM = (Number(parts[0]) || 2026) * 12 + ((Number(parts[1]) || 12) - 1);
         const stageLabels = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH'];
@@ -7442,7 +7444,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       async function forceRefreshLiveSync() {
         setSyncProgress(25, 'Menyinkronkan ulang...', 'loading');
         showToast('Menarik data terbaru dari Job Sheet & Cloud...', 'info');
-        await loadLiveJobSheetData();
+        await Promise.all([
+          loadLiveJobSheetData(),
+          loadDmsTablesFromCloud(state.period)
+        ]);
       }
 
       async function loadLiveJobSheetData() {
@@ -7534,12 +7539,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             try {
               const curPKey = state.period || getCurrentYearMonth();
               const hasServerPlan = Boolean(json.planSettings && json.planSettings[curPKey] && json.planSettings[curPKey].targetUE > 0);
-              if (!hasServerPlan && state.plans && state.plans[curPKey]) {
-                const lp = state.plans[curPKey];
-                const isCustomized = (Number(lp.wip) !== 100 || Number(lp.estWalkIn) !== 630 || Number(lp.targetUE) !== 1486);
-                if (isCustomized && typeof syncActivePlanSettingsToCloud === 'function') {
-                  syncActivePlanSettingsToCloud();
-                }
+              const hasLocalSavedState = Boolean(localStorage.getItem(STORAGE_KEY));
+              if (!hasServerPlan && hasLocalSavedState && state.plans && state.plans[curPKey] && typeof syncActivePlanSettingsToCloud === 'function') {
+                syncActivePlanSettingsToCloud();
               }
             } catch (eMig) {}
             if (json.monthly424a && typeof json.monthly424a === 'object') {
@@ -9236,7 +9238,11 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
 
       async function loadHistoryPeriodOnDemand(targetPeriod, silent, forceRefresh) {
         if (!targetPeriod) return;
-        const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod).length;
+        if (targetPeriod < getCurrentYearMonth()) {
+          // Pastikan tidak ada baris non-histori (seperti cfam_) nyasar di bulan histori
+          state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod || String(u.id || '').startsWith('hist_'));
+        }
+        const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod && String(u.id || '').startsWith('hist_')).length;
         if (silent && !forceRefresh && alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
         if (silent && !forceRefresh && emptyHistoryPeriods.has(targetPeriod)) return;
 
