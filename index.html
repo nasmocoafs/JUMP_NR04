@@ -195,8 +195,12 @@
         </div>
       </div>
 
-      <!-- Global Filters Only -->
+      <!-- Global Filters & Readiness Status -->
       <div class="flex items-center gap-2 shrink-0">
+        <button id="dashboardReadyBadge" type="button" onclick="forceRefreshLiveSync()" title="Klik untuk sinkronisasi ulang dari Cloud" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-amber-50 text-amber-800 border-amber-200 transition cursor-pointer whitespace-nowrap">
+          <span id="dashboardReadyDot" class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+          <span id="dashboardReadyText">Memuat Data...</span>
+        </button>
         <select id="globalPeriod" aria-label="Pilih Periode" class="text-xs sm:text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500">
           <option value="2026-03">Maret 2026 (Histori)</option>
           <option value="2026-04">April 2026 (Histori)</option>
@@ -219,7 +223,15 @@
     </header>
 
     <!-- Main Content -->
-    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+    <main class="relative max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+      <!-- Translucent Loading Overlay when active/historical period data is still fetching -->
+      <div id="dashboardLoadingOverlay" class="hidden fixed inset-0 lg:left-64 top-16 z-30 bg-slate-50/80 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+        <div class="bg-white border border-slate-200 shadow-xl rounded-2xl px-6 py-5 max-w-sm w-full text-center space-y-2.5">
+          <div class="mx-auto w-9 h-9 rounded-full border-[3px] border-slate-200 border-t-red-600 animate-spin"></div>
+          <p id="dashboardLoadingTitle" class="text-sm font-bold text-slate-900">Memuat data dari Cloud...</p>
+          <p id="dashboardLoadingSub" class="text-xs text-slate-500">Mohon tunggu sebentar agar seluruh angka 100% akurat &amp; seragam.</p>
+        </div>
+      </div>
 
     <!-- ===================== TAB 1: PERFORMANCE PLANNING & MONITORING (LOOKER PAGE 1) ===================== -->
     <section id="viewMonitoring" class="space-y-6">
@@ -5044,7 +5056,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         state.execPage = 1;
         saveState();
         renderAll();
-        loadHistoryPeriodOnDemand(state.period);
+        if (state.period && state.period < getCurrentYearMonth()) {
+          loadHistoryPeriodOnDemand(state.period, false);
+        } else {
+          const cntCur = state.attacklist.filter(u => u.period === state.period).length;
+          setDashboardReadiness('ready', `Siap Dipakai • ${cntCur.toLocaleString('id-ID')} unit`, false);
+        }
         loadDmsTablesFromCloud(state.period);
       });
 
@@ -7340,6 +7357,37 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
       }
 
+      function setDashboardReadiness(mode, label, showOverlay, overlayTitle) {
+        const badge = document.getElementById('dashboardReadyBadge');
+        const dot = document.getElementById('dashboardReadyDot');
+        const txt = document.getElementById('dashboardReadyText');
+        const overlay = document.getElementById('dashboardLoadingOverlay');
+        const ovTitle = document.getElementById('dashboardLoadingTitle');
+        if (badge && dot && txt) {
+          if (mode === 'loading') {
+            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-amber-50 text-amber-800 border-amber-300 transition cursor-wait whitespace-nowrap';
+            dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-ping';
+            txt.textContent = label || 'Memuat Data...';
+          } else if (mode === 'ready') {
+            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 transition cursor-pointer whitespace-nowrap';
+            dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            txt.textContent = label || 'Siap Dipakai';
+          } else if (mode === 'error') {
+            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border bg-red-50 text-red-700 border-red-200 hover:bg-red-100 transition cursor-pointer whitespace-nowrap';
+            dot.className = 'w-2 h-2 rounded-full bg-red-500';
+            txt.textContent = label || 'Gagal Muat • Klik Ulang';
+          }
+        }
+        if (overlay) {
+          if (showOverlay) {
+            if (ovTitle && overlayTitle) ovTitle.textContent = overlayTitle;
+            overlay.classList.remove('hidden');
+          } else {
+            overlay.classList.add('hidden');
+          }
+        }
+      }
+
       function syncDmsTableToCloud(table, period, rows, fileName, updatedAt) {
         if (!table || !period || !Array.isArray(rows)) return;
         mirrorToJumpSheet('saveDmsTable', {
@@ -7419,9 +7467,14 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       async function forceRefreshLiveSync() {
+        const pLbl = PERIOD_LABELS[state.period] || state.period;
         setSyncProgress(25, 'Menyinkronkan ulang...', 'loading');
+        setDashboardReadiness('loading', `Sinkron ${pLbl}...`, true, `Menyinkronkan ulang ${pLbl} dari Cloud...`);
         showToast('Menarik data terbaru dari Job Sheet & Cloud...', 'info');
         await loadLiveJobSheetData(true);
+        if (state.period && state.period < getCurrentYearMonth()) {
+          await loadHistoryPeriodOnDemand(state.period, false, true);
+        }
         await loadDmsTablesFromCloud(state.period);
       }
       window.forceRefreshLiveSync = forceRefreshLiveSync;
@@ -7451,7 +7504,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         } catch (eHyd) {}
 
         let fakePct = hydratedInstant ? 75 : 20;
+        const _liveLbl = PERIOD_LABELS[state.period] || state.period;
         if (!hydratedInstant) setSyncProgress(20, 'Menyambung Job Sheet... 20%', 'loading');
+        setDashboardReadiness('loading', hydratedInstant ? 'Menyinkronkan...' : `Memuat ${_liveLbl}...`, !hydratedInstant, `Memuat data ${_liveLbl} dari Job Sheet Cloud...`);
         const timer = setInterval(() => {
           if (fakePct < 85) {
             fakePct += 12;
@@ -7558,6 +7613,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             saveState();
             renderAll();
             setSyncProgress(100, 'Live Sync Cloud', 'live');
+            const _activeCountNow = state.attacklist.filter(u => u.period === state.period).length;
+            if (!state.period || state.period >= getCurrentYearMonth()) {
+              setDashboardReadiness('ready', `Siap Dipakai • ${_activeCountNow.toLocaleString('id-ID')} unit`, false);
+            }
             showToast(`Data Live Job Sheet termuat: ${json.totalRows.toLocaleString('id-ID')} unit.`);
             if (state.period && state.period < getCurrentYearMonth()) {
               loadHistoryPeriodOnDemand(state.period, false, true);
@@ -7566,6 +7625,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
           throw new Error('Format live belum aktif');
         } catch (err) {
+          setDashboardReadiness(hydratedInstant ? 'ready' : 'error', hydratedInstant ? 'Siap (Cache Lokal)' : 'Gagal Muat • Klik Ulang', false);
           clearInterval(timer);
           console.warn('Live Job Sheet sync warning:', err && err.message ? err.message : err);
           if (cfamPurwokertoCache.length > 0) {
@@ -9257,10 +9317,14 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
           return;
         }
 
-        if (!silent && !hadInstantCache) showToast(`Memuat arsip History Retention 360 (${targetPeriod})...`, 'info');
+        const _histLbl = PERIOD_LABELS[targetPeriod] || targetPeriod;
+        if (!silent && state.period === targetPeriod) {
+          setDashboardReadiness('loading', `Memuat ${_histLbl}...`, !hadInstantCache, `Memuat data ${_histLbl} (Histori) dari Cloud...`);
+        }
+        if (!silent && !hadInstantCache) showToast(`Memuat arsip History Retention 360 (${_histLbl})...`, 'info');
         const reqPromise = (async () => {
           try {
-            const nocacheParam = (!silent || forceRefresh) ? '&nocache=1' : '';
+            const nocacheParam = forceRefresh ? '&nocache=1' : '';
             const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadHistoryPeriod&period=${encodeURIComponent(targetPeriod)}${nocacheParam}`);
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const json = await resp.json();
@@ -9281,6 +9345,10 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
             if (!silent) showToast(`Gagal memuat arsip ${targetPeriod}. Pastikan Code.gs terbaru sudah di-deploy.`, 'error');
           } finally {
             historyInFlight.delete(targetPeriod);
+            if (!silent && state.period === targetPeriod) {
+              const cnt = state.attacklist.filter(u => u.period === targetPeriod).length;
+              setDashboardReadiness('ready', `Siap Dipakai • ${cnt.toLocaleString('id-ID')} unit`, false);
+            }
           }
         })();
         historyInFlight.set(targetPeriod, reqPromise);
