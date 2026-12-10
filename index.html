@@ -2733,6 +2733,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           period: u.period || state.period || '2026-12',
           vin: String(u.vin || '').trim().toUpperCase(),
           id: u.id || '',
+          attackType: u.attackType || '',
           status: u.status || 'Belum Dihubungi',
           waDate: u.waDate || '',
           callDate: u.callDate || '',
@@ -2771,6 +2772,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const key = getUnitProgressKey(u);
           const ov = merged[key] || merged[`${u.period || state.period}|ID:${u.id}`];
           if (!ov) return;
+          if (String(u.id || '').startsWith('hist_') && ov.attackType && u.attackType && ov.attackType !== u.attackType) return;
           if (ov.waDate !== undefined && ov.waDate !== '') u.waDate = ov.waDate;
           if (ov.callDate !== undefined && ov.callDate !== '') u.callDate = ov.callDate;
           if (ov.connDate !== undefined && ov.connDate !== '') u.connDate = ov.connDate;
@@ -7843,15 +7845,29 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
       function renderTms() {
         const periodItems = getPeriodAttacklist(false);
+        // Kumpulkan VIN yang sudah Booking/Show/CAI di bulan ini agar tidak masuk antrean TMS lagi
+        const convertedVins = new Set();
+        periodItems.forEach(it => {
+          const v = String(it.vin || '').trim().toUpperCase();
+          if (v && v !== '-' && (STATUS_RANK[it.status] || 0) >= 5) convertedVins.add(v);
+        });
+        const seenTmsVin = new Set();
         const tmsEligible = [];
         periodItems.forEach(item => {
           const rk = STATUS_RANK[item.status] || 0;
           if (rk >= 5) return; // Sudah Booking/Show/CAI tidak perlu TMS
+          const vNorm = String(item.vin || '').trim().toUpperCase();
+          if (vNorm && vNorm !== '-' && convertedVins.has(vNorm)) return;
           const isPushed = Boolean(item.pushedToTms) || String(item.notes || '').includes('[PUSH TMS]');
           const reas = String(item.reason || '').toLowerCase();
           const isNoTimeReason = /(waktu belum pasti|belum ada waktu|tidak ada waktu|belum sempat|sibuk)/.test(reas);
           const hasReminded = rk >= 1 || Boolean(item.waDate || item.callDate || item.connDate || item.contDate);
           if (!isPushed && !(isNoTimeReason && hasReminded)) return;
+          // 1 kendaraan fisik (VIN) maksimal 1 baris di Reminder TMS (prioritas Tier tertinggi karena periodItems sudah terurut)
+          if (vNorm && vNorm !== '-') {
+            if (seenTmsVin.has(vNorm)) return;
+            seenTmsVin.add(vNorm);
+          }
           const days = getDaysSinceReminder(item);
           const isTcare = item.attackType === 'T-CARE Same Outlet' || item.attackType === 'T-CARE Other';
           const isDueNow = isPushed || days >= 7;
@@ -9264,6 +9280,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
 
       function applyLoadedHistoryRows(targetPeriod, normRows, silent) {
         state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod).concat(normRows);
+        applySavedProgressOverlays(null);
         deduplicateStateAttacklist();
         loadedHistoryPeriods.add(targetPeriod);
         emptyHistoryPeriods.delete(targetPeriod);
