@@ -2799,6 +2799,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             if (parsed && parsed.planningByPeriod) {
               base = { ...base, ...parsed };
               if (!Array.isArray(base.attacklist)) base.attacklist = [];
+              base.attacklist = base.attacklist.filter(u => !String(u && u.id || '').startsWith('cfam_'));
             }
           }
         } catch (err) {}
@@ -7051,15 +7052,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const allowM1 = Boolean(state.includeCfamM1);
         const allowM2 = Boolean(state.includeCfamM2);
 
-        // Jika M+1 atau M+2 dimatikan, bersihkan hanya unit auto-CFAM kategori tersebut yang belum dikerjakan MRA
-        state.attacklist = state.attacklist.filter(u => {
-          if (u.period !== activePeriod || !String(u.id || '').startsWith('cfam_')) return true;
-          if ((STATUS_RANK[u.status] || 0) >= 1 || u.pushedToTms || u.notes) return true; // jangan hapus yg sudah dikerjakan MRA
-          if (u.cfamCat === 'M+1' && !allowM1) return false;
-          if (u.cfamCat === 'M+2' && !allowM2) return false;
-          if (u.cfamCat === 'Pipeline') return false;
-          return true;
-        });
+        // SINGLE SOURCE OF TRUTH: Hapus semua baris phantom cfam_ lokal agar jumlah attacklist 100% identik dengan Job Sheet di semua laptop/akun/Incognito.
+        state.attacklist = state.attacklist.filter(u => !String(u && u.id || '').startsWith('cfam_'));
 
         existingByVin.clear();
         state.attacklist.forEach(u => {
@@ -7119,44 +7113,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               hit.kota = cu.kota;
               hit.kecamatan = cu.kecamatan;
             }
-          } else {
-            const shouldAutoInclude = (cfamCat === 'Bulan Ini' || cfamCat === 'Overdue' || cfamCat === 'Near Expired')
-              || (cfamCat === 'M+1' && allowM1)
-              || (cfamCat === 'M+2' && allowM2);
-            if (!shouldAutoInclude) return;
-            const newItem = {
-              id: 'cfam_' + cu.vin,
-              cfamCat,
-              period: activePeriod,
-              customer: cu.customer,
-              phone: '',
-              vin: cu.vin,
-              model: cu.model,
-              attackType: 'T-CARE Same Outlet',
-              source: 'Matrix CFAM',
-              segment: cu.tcareType.includes('LITE') ? 'LCC' : 'ECO',
-              klasifikasi,
-              serviceType: stageLabels[nextIdx] + ' Service',
-              tcareStage: stageLabels[nextIdx],
-              tcareType: cu.tcareType,
-              tcareProgram: cu.tcareType,
-              sDoneMask: cu.sDoneMask,
-              svcHist,
-              decDate: cu.decDate,
-              kota: cu.kota,
-              kecamatan: cu.kecamatan,
-              refDate: '',
-              mra: (idx % 2 === 0) ? 'MITA' : 'ALIV',
-              waDate: '', callDate: '', connDate: '', contDate: '', bookDate: '', showDate: '',
-              noWo: '',
-              status: 'Belum Dihubungi',
-              reason: '',
-              notes: ''
-            };
-            state.attacklist.push(newItem);
-            existingByVin.set(cu.vin, newItem);
-            added++;
           }
+          // STRICT SSOT: Tidak menyuntikkan baris baru (cfam_) dari browser agar angka attacklist 100% konsisten dengan Job Sheet di semua perangkat/akun.
         });
 
         if (geoOut.length > 0) {
