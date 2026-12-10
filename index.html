@@ -7463,14 +7463,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       async function forceRefreshLiveSync() {
         setSyncProgress(25, 'Menyinkronkan ulang...', 'loading');
         showToast('Menarik data terbaru dari Job Sheet & Cloud...', 'info');
-        await Promise.all([
-          loadLiveJobSheetData(),
-          loadDmsTablesFromCloud(state.period)
-        ]);
+        await loadLiveJobSheetData(true);
+        await loadDmsTablesFromCloud(state.period);
       }
       window.forceRefreshLiveSync = forceRefreshLiveSync;
 
-      async function loadLiveJobSheetData() {
+      async function loadLiveJobSheetData(forceNoCache) {
         // 0. Instant Cache Hydration (<50ms) agar Funneling & Execution MRA langsung muncul tanpa menunggu GAS
         let hydratedInstant = false;
         try {
@@ -7508,7 +7506,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         try {
           const ctrlLive = new AbortController();
           const liveTid = setTimeout(() => ctrlLive.abort(), 60000);
-          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive&t=${Date.now()}`, { signal: ctrlLive.signal });
+          const nocacheQ = forceNoCache ? '&nocache=1' : '';
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive${nocacheQ}&t=${Date.now()}`, { signal: ctrlLive.signal });
           clearTimeout(liveTid);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           setSyncProgress(92, 'Memproses data... 92%', 'loading');
@@ -9335,10 +9334,13 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         return; // Sengaja dinonaktifkan agar startup super ringan (tidak menarik 30.000 baris histori di latar belakang)
       }
 
-      loadLiveJobSheetData();
-      loadDmsTablesFromCloud(state.period);
-      setTimeout(() => { fetchLiveTCarePmRate(); }, 2500);
-      setTimeout(() => { fetchLiveHistorySummary(); }, 3500);
+      // Startup berurutan (zero contention): loadLive dulu agar layar akun baru/Incognito cepat tampil, baru tarik DMS & data sekunder di latar belakang
+      (async () => {
+        await loadLiveJobSheetData(false);
+        loadDmsTablesFromCloud(state.period);
+        setTimeout(() => { fetchLiveTCarePmRate(); }, 1800);
+        setTimeout(() => { fetchLiveHistorySummary(); }, 3200);
+      })();
     })();
   </script>
 </body>
