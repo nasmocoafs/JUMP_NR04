@@ -158,10 +158,11 @@
 
     <!-- Sidebar Footer: Passive Auto-Sync Status -->
     <div class="p-3 border-t border-slate-800 space-y-1 shrink-0">
-      <div class="px-2.5 py-2 rounded-lg bg-slate-800/90 border border-slate-700 space-y-1.5" title="Status koneksi otomatis Google Sheets Nasmoco Purwokerto">
+      <div onclick="forceRefreshLiveSync()" class="px-2.5 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 space-y-1.5 cursor-pointer transition-colors" title="Klik untuk sinkronisasi ulang data terbaru dari Job Sheet & Cloud">
         <div class="sidebar-nav-btn flex items-center gap-2">
           <span id="liveSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
           <span id="liveSyncLabel" class="sidebar-label text-[11px] font-semibold text-slate-200 truncate flex-1">Menyambung... 15%</span>
+          <span class="sidebar-label text-[11px] text-slate-400 hover:text-white shrink-0" title="Refresh Live Sync">↻</span>
         </div>
         <div id="sidebarProgTrack" class="sidebar-label w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
           <div id="sidebarProgBar" class="h-full bg-amber-400 rounded-full transition-all duration-300" style="width: 15%"></div>
@@ -7322,6 +7323,27 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
       }
 
+      async function fetchAoMonthlyCpusNonBlocking() {
+        try {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 30000);
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=aoMonthly&t=${Date.now()}`, { signal: ctrl.signal });
+          clearTimeout(tid);
+          if (!resp.ok) return;
+          const json = await resp.json();
+          if (json && json.status === 'ok' && json.aoMonthlyCpus && typeof json.aoMonthlyCpus === 'object') {
+            state.aoMonthlyCpus = json.aoMonthlyCpus;
+            if (state.period && state.period < getCurrentYearMonth()) renderAll();
+          }
+        } catch (e) {}
+      }
+
+      async function forceRefreshLiveSync() {
+        setSyncProgress(25, 'Menyinkronkan ulang...', 'loading');
+        showToast('Menarik data terbaru dari Job Sheet & Cloud...', 'info');
+        await loadLiveJobSheetData();
+      }
+
       async function loadLiveJobSheetData() {
         // 0. Instant Cache Hydration (<50ms) agar Funneling & Execution MRA langsung muncul tanpa menunggu GAS
         let hydratedInstant = false;
@@ -7355,10 +7377,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
         }, 450);
 
+        // Tarik Master AO Report secara paralel (non-blocking) agar tidak pernah memperlambat Job Sheet
+        fetchAoMonthlyCpusNonBlocking();
         try {
           const ctrlLive = new AbortController();
-          const liveTid = setTimeout(() => ctrlLive.abort(), 45000);
-          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive`, { signal: ctrlLive.signal });
+          const liveTid = setTimeout(() => ctrlLive.abort(), 60000);
+          const resp = await fetch(`${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=loadLive&t=${Date.now()}`, { signal: ctrlLive.signal });
           clearTimeout(liveTid);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           setSyncProgress(92, 'Memproses data... 92%', 'loading');
