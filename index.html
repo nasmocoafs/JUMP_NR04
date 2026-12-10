@@ -5038,6 +5038,25 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       });
 
       // Planning Ratio Edit (ONLY ratio editable; attacklist volume is strictly read-only!)
+      let _ratioSaveTimer = null;
+      function syncActivePlanSettingsToCloud() {
+        const plan = getActivePlan();
+        mirrorToJumpSheet('savePlanSettings', {
+          period: state.period,
+          plan: {
+            targetUE: plan.targetUE,
+            wip: plan.wip,
+            estWalkIn: plan.estWalkIn,
+            targetRevM: plan.targetRevM,
+            targetTgpM: plan.targetTgpM,
+            targetPsdnM: plan.targetPsdnM,
+            totalHK: plan.totalHK,
+            elapsedHK: plan.elapsedHK,
+            ratios: plan.ratios
+          }
+        });
+      }
+
       document.getElementById('tbodyPlanningMatrix').addEventListener('input', e => {
         const ratioKey = e.target.dataset.planRatio;
         if (!ratioKey) return;
@@ -5047,20 +5066,24 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         renderPlanning();
         renderMonitoring();
         renderFunnel();
+        clearTimeout(_ratioSaveTimer);
+        _ratioSaveTimer = setTimeout(() => syncActivePlanSettingsToCloud(), 700);
       });
 
       document.getElementById('btnPreset3Mo').addEventListener('click', () => {
         getActivePlan().ratios = { ...RATIO_PRESETS.threeMonth };
         saveState();
+        syncActivePlanSettingsToCloud();
         renderAll();
-        showToast('Historical Ratio 3 Bln (Des 2026) diterapkan.');
+        showToast('Historical Ratio 3 Bln (Des 2026) diterapkan & tersimpan ke Cloud.');
       });
 
       document.getElementById('btnPresetNovActual').addEventListener('click', () => {
         getActivePlan().ratios = { ...RATIO_PRESETS.novActual };
         saveState();
+        syncActivePlanSettingsToCloud();
         renderAll();
-        showToast('Rasio Aktual Nov 2026 diterapkan.');
+        showToast('Rasio Aktual Nov 2026 diterapkan & tersimpan ke Cloud.');
       });
 
       document.getElementById('formPlanning').addEventListener('submit', e => {
@@ -5080,6 +5103,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         plan.bookingInitActual = Math.max(0, Number(document.getElementById('planBookingInitActual').value) || 0);
         plan.walkInActual = Math.max(0, Number(document.getElementById('planWalkInActual').value) || 0);
         saveState();
+        syncActivePlanSettingsToCloud();
         mirrorToJumpSheet('saveMonthly424a', {
           period: state.period,
           bookingInitActual: plan.bookingInitActual,
@@ -6649,13 +6673,15 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           while (q.length > 0) {
             const job = q[0];
             try {
-              await fetch(url, {
+              const bodyStr = JSON.stringify(job);
+              const opts = {
                 method: 'POST',
                 mode: 'no-cors',
-                keepalive: true,
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify(job)
-              });
+                body: bodyStr
+              };
+              if (bodyStr.length < 48000) opts.keepalive = true;
+              await fetch(url, opts);
               q.shift();
               writeSyncQueue(q);
               syncedAny = true;
@@ -6681,9 +6707,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (!url || !url.startsWith('https://')) return;
         const payload = { action, period: state.period, data, ts: Date.now() };
         const q = readSyncQueue();
-        // Coalesce rapid updates for the exact same unit ID to avoid redundant writes
+        // Coalesce rapid updates for the exact same unit ID or planSettings period to avoid redundant writes
         if (action === 'upsertUnit' && data && data.id) {
           const existIdx = q.findIndex(item => item.action === 'upsertUnit' && item.data && item.data.id === data.id);
+          if (existIdx >= 0) q[existIdx] = payload;
+          else q.push(payload);
+        } else if (action === 'savePlanSettings' && data && data.period) {
+          const existIdx = q.findIndex(item => item.action === 'savePlanSettings' && item.data && item.data.period === data.period);
           if (existIdx >= 0) q[existIdx] = payload;
           else q.push(payload);
         } else {
@@ -7409,6 +7439,26 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             const isViewingHistory = Boolean(state.period && state.period < '2026-12');
             if (!hasCurrent && !isViewingHistory && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
+            if (json.planSettings && typeof json.planSettings === 'object') {
+              Object.entries(json.planSettings).forEach(([pKey, ps]) => {
+                if (!ps) return;
+                const prevP = state.period;
+                state.period = pKey;
+                const pl = getActivePlan();
+                if (ps.targetUE > 0) pl.targetUE = Number(ps.targetUE);
+                if (ps.wip >= 0) pl.wip = Number(ps.wip);
+                if (ps.estWalkIn >= 0) pl.estWalkIn = Number(ps.estWalkIn);
+                if (ps.targetRevM > 0) pl.targetRevM = Number(ps.targetRevM);
+                if (ps.targetTgpM > 0) pl.targetTgpM = Number(ps.targetTgpM);
+                if (ps.targetPsdnM > 0) pl.targetPsdnM = Number(ps.targetPsdnM);
+                if (ps.totalHK > 0) { pl.totalHK = Number(ps.totalHK); pl.manualTotalHK = true; }
+                if (ps.elapsedHK > 0) pl.elapsedHK = Number(ps.elapsedHK);
+                if (ps.ratios && typeof ps.ratios === 'object') {
+                  pl.ratios = { ...pl.ratios, ...ps.ratios };
+                }
+                state.period = prevP;
+              });
+            }
             if (json.monthly424a && typeof json.monthly424a === 'object') {
               Object.entries(json.monthly424a).forEach(([pKey, val]) => {
                 if (!val) return;
@@ -9169,38 +9219,14 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         await reqPromise;
       }
 
-      // Instant Pre-Warm & Parallel Prefetch: muat cache IndexedDB (<30ms) + tarik paralel semua bulan histori berisi data
+      // Mode Ringan (On-Demand): Histori hanya dimuat saat bulan histori dipilih, sehingga RAM & beban jaringan hemat ~90% di laptop manapun
       async function prefetchFilledHistoryMonths() {
-        const curYm = getCurrentYearMonth();
-        const filled = (HISTORICAL_DATA_PENDUKUNG || [])
-          .filter(h => (Number(h.totalAttack) || 0) > 0 && h.ym && h.ym < curYm)
-          .map(h => h.ym);
-        if (!filled.length) return;
-        // Jalankan paralel tanpa jeda agar pindah bulan langsung 0 ms instan!
-        await Promise.allSettled(filled.map(ym => loadHistoryPeriodOnDemand(ym, true)));
+        return; // Sengaja dinonaktifkan agar startup super ringan (tidak menarik 30.000 baris histori di latar belakang)
       }
 
-      // Langsung panaskan cache IndexedDB bulan histori saat startup agar pindah bulan langsung instan
-      (async function warmHistoryCacheFromIdb() {
-        const curYm = getCurrentYearMonth();
-        const candidates = Object.keys(PERIOD_LABELS).filter(ym => ym < curYm);
-        for (const ym of candidates) {
-          try {
-            const cached = await idbGet('hist_p2_' + ym);
-            if (Array.isArray(cached) && cached.length > 0) {
-              const existing = state.attacklist.filter(u => u.period === ym).length;
-              if (existing === 0) {
-                state.attacklist = state.attacklist.concat(cached);
-                loadedHistoryPeriods.add(ym);
-              }
-            }
-          } catch (e) {}
-        }
-      })();
-
       loadLiveJobSheetData();
-      fetchLiveTCarePmRate();
-      fetchLiveHistorySummary();
+      setTimeout(() => { fetchLiveTCarePmRate(); }, 2500);
+      setTimeout(() => { fetchLiveHistorySummary(); }, 3500);
     })();
   </script>
 </body>
