@@ -1067,10 +1067,14 @@
                 <div id="programCheckboxList" class="space-y-1 max-h-48 overflow-y-auto pt-1 border-t border-slate-100"></div>
               </div>
             </div>
-            <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
               <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-red-100 border border-red-300 inline-block"></span> Klik rasio merah untuk lihat <strong>Gap Target &amp; Daftar VIN</strong></span>
               <button id="btnOpenGapModalDirect" type="button" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 font-bold text-[11px] transition">
                 Analisa Gap Defisit &rarr;
+              </button>
+              <button id="btnDownloadAllTcareRaw" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 font-bold text-[11px] transition inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap" title="Download seluruh data T-CARE dari sheet Raw (filter Dealer Penjual: Nasmoco Purwokerto)">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span id="lblDownloadTcareRaw">Download All Data T-CARE</span>
               </button>
             </div>
           </div>
@@ -1086,10 +1090,14 @@
                 <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">Grafik Tren Retensi Servis Berkala (1st s/d 7th Service)</h4>
                 <p id="tcareNearExpSummary" class="text-[11px] text-slate-500 mt-0.5">Pencapaian Nasmoco Purwokerto vs ambang batas KPI Target.</p>
               </div>
-              <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
                 <span class="inline-flex items-center gap-1.5 text-blue-700"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span> Annual PM Rate</span>
                 <span class="inline-flex items-center gap-1.5 text-purple-700"><span class="w-2.5 h-2.5 rounded-full bg-purple-600 inline-block"></span> Cumulative PM Rate</span>
                 <span class="inline-flex items-center gap-1.5 text-red-600"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span> Batas KPI Target</span>
+                <button id="btnOpenPmBreakdown" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-bold text-[11px] transition inline-flex items-center gap-1.5 whitespace-nowrap" title="Lihat analisa Same Outlet, Same Dealer, Other Dealer & ranking Model Segment">
+                  <i data-lucide="pie-chart" class="w-3.5 h-3.5"></i>
+                  <span>Breakdown Outlet &amp; Model &rarr;</span>
+                </button>
               </div>
             </div>
             <div class="relative h-64">
@@ -1149,19 +1157,7 @@
             </select>
           </div>
 
-          <div class="ml-auto flex flex-wrap items-center gap-1.5">
-            <button id="btnToggleCfamM1" type="button" class="px-2.5 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 font-bold text-[11px] transition inline-flex items-center gap-1" title="Tambahkan potensi M+1 dari Matrix CFAM ke Attacklist bulan ini">
-              <span id="lblCfamM1Text">+ Masukkan Potensi M+1</span>
-              <span id="cntCfamM1Avail" class="px-1.5 py-0.2 rounded-full bg-blue-200/80 text-blue-900 text-[10px]">0</span>
-            </button>
-            <button id="btnToggleCfamM2" type="button" class="px-2.5 py-1.5 rounded-lg border border-purple-300 bg-purple-50 text-purple-800 hover:bg-purple-100 font-bold text-[11px] transition inline-flex items-center gap-1" title="Tambahkan potensi M+2 dari Matrix CFAM ke Attacklist bulan ini">
-              <span id="lblCfamM2Text">+ Masukkan Potensi M+2</span>
-              <span id="cntCfamM2Avail" class="px-1.5 py-0.2 rounded-full bg-purple-200/80 text-purple-900 text-[10px]">0</span>
-            </button>
-            <button id="btnQuickNearExp" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white hover:bg-emerald-900 font-bold text-[11px] transition">
-              Fokus Prio. 1A (CFAM)
-            </button>
-          </div>
+
         </div>
       </div>
 
@@ -2128,6 +2124,189 @@
       <div class="flex justify-end gap-2 mt-4">
         <button id="btnConfirmCancel" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">Batal</button>
         <button id="btnConfirmOk" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-nasmoco-red text-white hover:bg-red-700">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: ANALISA BREAKDOWN OUTLET & MODEL SEGMENT PM RATE ===================== -->
+  <div id="modalTcareBreakdown" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-900 text-white gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-bold flex flex-wrap items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+            <span>Analisa Breakdown PM Rate: Outlet &amp; Model Segment</span>
+            <span id="brkProgramPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/40">T-CARE</span>
+          </h3>
+          <p id="brkMetaSub" class="text-[11px] text-slate-400 mt-0.5 truncate">Sumber: Matrix TCARE CFAM (Sheet Raw &bull; Dealer Penjual: Nasmoco Purwokerto)</p>
+        </div>
+        <button id="closeModalBreakdown" type="button" class="text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0" aria-label="Tutup modal">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Control Bar -->
+      <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+            <button id="brkScopeAnnual" type="button" class="px-2.5 py-1 rounded-md font-bold bg-slate-900 text-white transition">Annual (CFAM)</button>
+            <button id="brkScopeCum" type="button" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Cumulative (ASBD)</button>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+            <button id="brkDenomAct" type="button" class="px-2.5 py-1 rounded-md font-bold bg-indigo-600 text-white transition">Rasio % thd Actual</button>
+            <button id="brkDenomPot" type="button" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Rasio % thd Potensi</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRefreshBreakdown" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold inline-flex items-center gap-1 transition">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            <span>Refresh Live</span>
+          </button>
+          <button id="btnExportBreakdownXlsx" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-bold inline-flex items-center gap-1 transition">
+            <i data-lucide="file-spreadsheet" class="w-3 h-3"></i>
+            <span>Export Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="brkModalBody" class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Loading State -->
+        <div id="brkLoadingBox" class="py-16 text-center space-y-2.5">
+          <div class="mx-auto w-9 h-9 rounded-full border-[3px] border-slate-200 border-t-indigo-600 animate-spin"></div>
+          <p class="text-sm font-bold text-slate-800">Menghitung breakdown live dari Sheet Raw CFAM...</p>
+          <p class="text-xs text-slate-500">Memproses filter Dealer Penjual: Nasmoco Purwokerto (1st s/d 7th Service).</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="brkErrorBox" class="hidden py-12 text-center space-y-3 bg-red-50 border border-red-200 rounded-xl px-4">
+          <p id="brkErrorMsg" class="text-xs sm:text-sm font-bold text-red-700">Gagal memuat data breakdown.</p>
+          <button id="btnRetryBreakdown" type="button" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition">Coba Lagi</button>
+        </div>
+
+        <!-- Loaded Content -->
+        <div id="brkContentBox" class="hidden space-y-5">
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Same Outlet (Purwokerto)</div>
+              <div id="brkKpiSoQty" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0</div>
+              <div id="brkKpiSoPct" class="text-[11px] font-semibold text-emerald-700 mt-0.5">0% dr Actual &bull; 0% dr Potensi</div>
+            </div>
+            <div class="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-blue-700">Same Dealer (Nasmoco Lain)</div>
+              <div id="brkKpiSdQty" class="text-2xl font-extrabold text-blue-900 mt-0.5">0</div>
+              <div id="brkKpiSdPct" class="text-[11px] font-semibold text-blue-700 mt-0.5">0% dr Actual &bull; 0% dr Potensi</div>
+            </div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Other Dealer (Non-Nasmoco)</div>
+              <div id="brkKpiOdQty" class="text-2xl font-extrabold text-amber-900 mt-0.5">0</div>
+              <div id="brkKpiOdPct" class="text-[11px] font-semibold text-amber-700 mt-0.5">0% dr Actual &bull; 0% dr Potensi</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Total Actual PM Rate</div>
+              <div id="brkKpiTotAct" class="text-2xl font-extrabold text-slate-900 mt-0.5">0%</div>
+              <div id="brkKpiTotSub" class="text-[11px] font-semibold text-slate-600 mt-0.5">0 / 0 potensi &bull; Gap 0</div>
+            </div>
+          </div>
+
+          <!-- Section A: Per-Stage Chart & Table -->
+          <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">1. Breakdown Lokasi Servis per Tahap (1st s/d 7th Service)</h4>
+              <span class="text-[10px] text-slate-500">Status dealer hanya dihitung untuk unit yang sudah servis (Bulan Service terisi).</span>
+            </div>
+            <div class="relative h-56">
+              <canvas id="chartTcareDealerBreakdown"></canvas>
+            </div>
+            <div class="overflow-x-auto table-scroll rounded-lg border border-slate-200">
+              <table class="w-full text-[11px] border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-bold">
+                  <tr>
+                    <th class="py-2 px-3 text-left">Tahap Servis</th>
+                    <th class="py-2 px-2.5 text-right">Potensi</th>
+                    <th class="py-2 px-2.5 text-right">Actual PM</th>
+                    <th class="py-2 px-2.5 text-right text-emerald-800">Same Outlet</th>
+                    <th class="py-2 px-2.5 text-right text-blue-800">Same Dealer</th>
+                    <th class="py-2 px-2.5 text-right text-amber-800">Other Dealer</th>
+                    <th class="py-2 px-2.5 text-right text-slate-600">Belum Servis</th>
+                  </tr>
+                </thead>
+                <tbody id="brkStageTbody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="brkStageTfoot" class="bg-slate-900 text-white font-bold"></tfoot>
+              </table>
+            </div>
+            <!-- Top Leakage Destinations -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div class="rounded-lg border border-blue-100 bg-blue-50/40 p-3">
+                <div class="text-[11px] font-bold text-blue-900 mb-1.5">Top Cabang Tujuan — Same Dealer (Nasmoco Lain)</div>
+                <div id="brkTopSameDealer" class="space-y-1 text-[11px]"></div>
+              </div>
+              <div class="rounded-lg border border-amber-100 bg-amber-50/40 p-3">
+                <div class="text-[11px] font-bold text-amber-900 mb-1.5">Top Bengkel Tujuan — Other Dealer (Non-Nasmoco)</div>
+                <div id="brkTopOtherDealer" class="space-y-1 text-[11px]"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section B: Model Segment Ranking (Strongest to Weakest) -->
+          <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">2. Peringkat Model &amp; Segment (Terkuat hingga Terlemah)</h4>
+                <p id="brkRankSub" class="text-[10px] text-slate-500 mt-0.5">Diurutkan berdasarkan rasio PM Rate (terkuat di atas).</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5">
+                  <button id="brkDimModel" type="button" class="px-2.5 py-1 rounded-md font-bold bg-slate-900 text-white transition">Model</button>
+                  <button id="brkDimSegment" type="button" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Segment</button>
+                  <button id="brkDimCust" type="button" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Tipe Cust</button>
+                </div>
+                <select id="brkSortSelect" aria-label="Urutkan peringkat" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700">
+                  <option value="pm_desc">Terkuat &rarr; Terlemah (PM Rate)</option>
+                  <option value="pm_asc">Terlemah &rarr; Terkuat (PM Rate)</option>
+                  <option value="so_desc">Same Outlet % Tertinggi</option>
+                  <option value="gap_desc">Gap Belum Servis Terbesar</option>
+                  <option value="pot_desc">Potensi Terbesar</option>
+                </select>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none px-2 py-1 rounded-lg border border-slate-200 bg-slate-50">
+                  <input id="brkMinPotChk" type="checkbox" class="accent-indigo-600 rounded" />
+                  <span>Min. 10 potensi</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Strongest vs Weakest Highlights -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                <div class="text-[11px] font-extrabold text-emerald-800 mb-1.5">Top 3 Terkuat</div>
+                <div id="brkTopStrongest" class="space-y-1 text-[11px]"></div>
+              </div>
+              <div class="rounded-lg border border-red-200 bg-red-50/50 p-3">
+                <div class="text-[11px] font-extrabold text-red-800 mb-1.5">Bottom 3 Terlemah (Prioritas Recovery)</div>
+                <div id="brkTopWeakest" class="space-y-1 text-[11px]"></div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto table-scroll rounded-lg border border-slate-200">
+              <table class="w-full text-[11px] border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-bold">
+                  <tr>
+                    <th class="py-2 px-2.5 text-center w-9">#</th>
+                    <th class="py-2 px-3 text-left">Model / Segment</th>
+                    <th class="py-2 px-2.5 text-right">Potensi</th>
+                    <th class="py-2 px-2.5 text-right">Actual</th>
+                    <th class="py-2 px-3 text-left min-w-[140px]">PM Rate</th>
+                    <th class="py-2 px-2.5 text-right text-emerald-800">Same Outlet</th>
+                    <th class="py-2 px-2.5 text-right text-blue-800">Same Dealer</th>
+                    <th class="py-2 px-2.5 text-right text-amber-800">Other Dealer</th>
+                    <th class="py-2 px-2.5 text-right text-red-700">Gap</th>
+                  </tr>
+                </thead>
+                <tbody id="brkRankTbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -6554,29 +6733,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       });
 
 
-      document.getElementById('btnToggleCfamM1')?.addEventListener('click', () => {
-        state.includeCfamM1 = !Boolean(state.includeCfamM1);
-        mergeCfamCacheIntoAttacklistAndGeo();
-        state.execPage = 1;
-        renderAll();
-        showToast(state.includeCfamM1 ? 'Potensi M+1 dari Matrix CFAM berhasil dimasukkan ke Attacklist!' : 'Potensi M+1 dikeluarkan dari Attacklist aktif.', 'info');
-      });
-
-      document.getElementById('btnToggleCfamM2')?.addEventListener('click', () => {
-        state.includeCfamM2 = !Boolean(state.includeCfamM2);
-        mergeCfamCacheIntoAttacklistAndGeo();
-        state.execPage = 1;
-        renderAll();
-        showToast(state.includeCfamM2 ? 'Potensi M+2 dari Matrix CFAM berhasil dimasukkan ke Attacklist!' : 'Potensi M+2 dikeluarkan dari Attacklist aktif.', 'info');
-      });
-
-      document.getElementById('btnQuickNearExp').addEventListener('click', () => {
-        document.getElementById('tcareDueFilter').value = 'ALL';
-        document.getElementById('tcarePrioFilter').value = 'Prio. 1A';
-        state.execPage = 1;
-        renderExecution();
-        showToast('Filter difokuskan ke Prio. 1A (Early) yang masih aktif (≤36 Bln DEC).', 'info');
-      });
+      // Tombol Potensi M+1, M+2, dan Fokus Prio. 1A (CFAM) telah dinonaktifkan sesuai permintaan cabang.
 
       document.getElementById('btnToggleTcareDetail').addEventListener('click', () => {
         const body = document.getElementById('tcareAnalyticsBody');
@@ -7788,6 +7945,398 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (td) openTcareGapModal(td.dataset.gapStage);
       });
       document.getElementById('btnOpenGapModalDirect').addEventListener('click', () => openTcareGapModal('ALL'));
+
+      // ===================== DOWNLOAD ALL DATA T-CARE (SHEET RAW • NASMOCO PURWOKERTO) =====================
+      async function downloadAllTcareRawPurwokerto() {
+        const btn = document.getElementById('btnDownloadAllTcareRaw');
+        const lbl = document.getElementById('lblDownloadTcareRaw');
+        if (btn && btn.disabled) return;
+        const gasUrl = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
+        if (!gasUrl || !gasUrl.startsWith('https://')) {
+          showToast('URL Apps Script belum dikonfigurasi.', 'error');
+          return;
+        }
+        if (btn) btn.disabled = true;
+        if (lbl) lbl.textContent = 'Mengunduh Sheet Raw...';
+        showToast('Menarik seluruh data T-CARE Nasmoco Purwokerto dari sheet Raw...', 'info');
+        try {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 90000);
+          const resp = await fetch(`${gasUrl}?action=downloadTcareRaw&t=${Date.now()}`, { signal: ctrl.signal });
+          clearTimeout(tid);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'error') throw new Error(json.message || 'Gagal membaca sheet Raw.');
+          if (!json || !Array.isArray(json.headers) || !Array.isArray(json.rows)) {
+            throw new Error('Code.gs versi terbaru belum di-deploy (Deploy → Manage deployments → New version).');
+          }
+          if (!json.rows.length) {
+            showToast('Tidak ditemukan baris dengan Dealer Penjual: Nasmoco Purwokerto di sheet Raw.', 'info');
+            return;
+          }
+          const todayTag = getTodayIsoLocal ? getTodayIsoLocal() : new Date().toISOString().slice(0, 10);
+          if (typeof XLSX !== 'undefined' && XLSX.utils) {
+            const aoa = [json.headers, ...json.rows];
+            const ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = json.headers.map((h, ci) => {
+              let maxLen = String(h || '').length;
+              const sampleN = Math.min(json.rows.length, 60);
+              for (let r = 0; r < sampleN; r++) {
+                const l = String(json.rows[r][ci] ?? '').length;
+                if (l > maxLen) maxLen = l;
+              }
+              return { wch: Math.min(34, Math.max(12, maxLen + 2)) };
+            });
+            const lastColRef = XLSX.utils.encode_col(Math.max(0, json.headers.length - 1));
+            ws['!autofilter'] = { ref: `A1:${lastColRef}${aoa.length}` };
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Raw_Purwokerto');
+            XLSX.writeFile(wb, `All_Data_TCARE_Nasmoco_Purwokerto_${todayTag}.xlsx`);
+          } else {
+            const escCsv = v => {
+              const s = String(v ?? '');
+              return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            };
+            const csv = [json.headers.map(escCsv).join(','), ...json.rows.map(r => r.map(escCsv).join(','))].join('\r\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `All_Data_TCARE_Nasmoco_Purwokerto_${todayTag}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+          }
+          showToast(`Berhasil download ${json.rows.length.toLocaleString('id-ID')} unit T-CARE Nasmoco Purwokerto!`, 'success');
+        } catch (err) {
+          console.error('Download T-CARE Raw error:', err);
+          const msg = (err && err.name === 'AbortError')
+            ? 'Waktu tunggu habis saat membaca 69 ribu baris Raw. Silakan coba klik ulang.'
+            : (err && err.message ? err.message : 'Gagal download data T-CARE.');
+          showToast(msg, 'error');
+        } finally {
+          if (btn) btn.disabled = false;
+          if (lbl) lbl.textContent = 'Download All Data T-CARE';
+        }
+      }
+      document.getElementById('btnDownloadAllTcareRaw')?.addEventListener('click', downloadAllTcareRawPurwokerto);
+
+      // ===================== MODAL: BREAKDOWN SAME OUTLET / SAME DEALER / OTHER DEALER & MODEL SEGMENT =====================
+      const _tcareBreakdownCache = new Map();
+      let _brkActiveData = null;
+      let _brkScope = 'annual';     // 'annual' | 'cumulative'
+      let _brkDenom = 'act';        // 'act' | 'pot'
+      let _brkDim = 'model';        // 'model' | 'segment' | 'cust'
+      let _chartTcareDealerBrk = null;
+
+      function fmtBrkPct(num, den) {
+        if (!den || den <= 0) return '0,0%';
+        return ((num / den) * 100).toFixed(1).replace('.', ',') + '%';
+      }
+
+      function renderTcareBreakdownView() {
+        if (!_brkActiveData) return;
+        const sc = _brkScope === 'cumulative' ? _brkActiveData.cumulative : _brkActiveData.annual;
+        if (!sc || !sc.total) return;
+        const t = sc.total;
+        const targetPct = Number(_brkActiveData.targetPct) || 91;
+
+        // Toggle button styles
+        const setSegBtn = (id, active, activeCls) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.className = active
+            ? `px-2.5 py-1 rounded-md font-bold ${activeCls} text-white transition`
+            : 'px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition';
+        };
+        setSegBtn('brkScopeAnnual', _brkScope === 'annual', 'bg-slate-900');
+        setSegBtn('brkScopeCum', _brkScope === 'cumulative', 'bg-slate-900');
+        setSegBtn('brkDenomAct', _brkDenom === 'act', 'bg-indigo-600');
+        setSegBtn('brkDenomPot', _brkDenom === 'pot', 'bg-indigo-600');
+        setSegBtn('brkDimModel', _brkDim === 'model', 'bg-slate-900');
+        setSegBtn('brkDimSegment', _brkDim === 'segment', 'bg-slate-900');
+        setSegBtn('brkDimCust', _brkDim === 'cust', 'bg-slate-900');
+
+        // 4 KPI cards (selalu tampilkan keduanya: % dr Actual & % dr Potensi)
+        const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setText('brkKpiSoQty', (t.so || 0).toLocaleString('id-ID') + ' unit');
+        setText('brkKpiSoPct', `${fmtBrkPct(t.so, t.act)} dr Actual • ${fmtBrkPct(t.so, t.pot)} dr Potensi`);
+        setText('brkKpiSdQty', (t.sd || 0).toLocaleString('id-ID') + ' unit');
+        setText('brkKpiSdPct', `${fmtBrkPct(t.sd, t.act)} dr Actual • ${fmtBrkPct(t.sd, t.pot)} dr Potensi`);
+        setText('brkKpiOdQty', (t.od || 0).toLocaleString('id-ID') + ' unit');
+        setText('brkKpiOdPct', `${fmtBrkPct(t.od, t.act)} dr Actual • ${fmtBrkPct(t.od, t.pot)} dr Potensi`);
+        setText('brkKpiTotAct', fmtBrkPct(t.act, t.pot));
+        setText('brkKpiTotSub', `${(t.act || 0).toLocaleString('id-ID')} / ${(t.pot || 0).toLocaleString('id-ID')} potensi • Gap ${(t.notYet || 0).toLocaleString('id-ID')}`);
+
+        // Stage table
+        const stages = Array.isArray(sc.stages) ? sc.stages : [];
+        const fmtCell = (qty, row) => {
+          const den = _brkDenom === 'pot' ? row.pot : row.act;
+          return `<span class="font-bold">${(qty || 0).toLocaleString('id-ID')}</span> <span class="text-[10px] opacity-80">(${fmtBrkPct(qty, den)})</span>`;
+        };
+        const tbody = document.getElementById('brkStageTbody');
+        if (tbody) {
+          tbody.innerHTML = stages.map(s => {
+            const pmVal = s.pot > 0 ? (s.act / s.pot) * 100 : 0;
+            const pmCls = pmVal >= targetPct ? 'text-emerald-700' : 'text-red-600';
+            return `<tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">${escHtml(s.stage)} <span class="text-[10px] font-normal text-slate-400">(${escHtml(s.km)})</span></td>
+              <td class="py-2 px-2.5 text-right text-slate-700">${s.pot.toLocaleString('id-ID')}</td>
+              <td class="py-2 px-2.5 text-right whitespace-nowrap"><span class="font-bold ${pmCls}">${fmtBrkPct(s.act, s.pot)}</span> <span class="text-[10px] text-slate-500">(${s.act.toLocaleString('id-ID')})</span></td>
+              <td class="py-2 px-2.5 text-right text-emerald-800 whitespace-nowrap">${fmtCell(s.so, s)}</td>
+              <td class="py-2 px-2.5 text-right text-blue-800 whitespace-nowrap">${fmtCell(s.sd, s)}</td>
+              <td class="py-2 px-2.5 text-right text-amber-800 whitespace-nowrap">${fmtCell(s.od, s)}</td>
+              <td class="py-2 px-2.5 text-right text-slate-600 whitespace-nowrap">${s.notYet.toLocaleString('id-ID')} <span class="text-[10px] text-slate-400">(${fmtBrkPct(s.notYet, s.pot)})</span></td>
+            </tr>`;
+          }).join('');
+        }
+        const tfoot = document.getElementById('brkStageTfoot');
+        if (tfoot) {
+          tfoot.innerHTML = `<tr>
+            <td class="py-2.5 px-3">TOTAL KONSOLIDASI</td>
+            <td class="py-2.5 px-2.5 text-right">${t.pot.toLocaleString('id-ID')}</td>
+            <td class="py-2.5 px-2.5 text-right whitespace-nowrap">${fmtBrkPct(t.act, t.pot)} <span class="text-[10px] text-slate-300">(${t.act.toLocaleString('id-ID')})</span></td>
+            <td class="py-2.5 px-2.5 text-right text-emerald-300 whitespace-nowrap">${fmtCell(t.so, t)}</td>
+            <td class="py-2.5 px-2.5 text-right text-blue-300 whitespace-nowrap">${fmtCell(t.sd, t)}</td>
+            <td class="py-2.5 px-2.5 text-right text-amber-300 whitespace-nowrap">${fmtCell(t.od, t)}</td>
+            <td class="py-2.5 px-2.5 text-right text-slate-300 whitespace-nowrap">${t.notYet.toLocaleString('id-ID')} <span class="text-[10px] text-slate-400">(${fmtBrkPct(t.notYet, t.pot)})</span></td>
+          </tr>`;
+        }
+
+        // Stacked Bar Chart
+        const cv = document.getElementById('chartTcareDealerBreakdown');
+        if (cv && typeof Chart !== 'undefined') {
+          if (_chartTcareDealerBrk) { try { _chartTcareDealerBrk.destroy(); } catch (_) {} _chartTcareDealerBrk = null; }
+          const pctNum = (n, d) => d > 0 ? Math.round((n / d) * 1000) / 10 : 0;
+          const ds = [
+            { label: 'Same Outlet', data: stages.map(s => pctNum(s.so, _brkDenom === 'pot' ? s.pot : s.act)), raw: stages.map(s => s.so), backgroundColor: '#10b981', borderRadius: 2 },
+            { label: 'Same Dealer', data: stages.map(s => pctNum(s.sd, _brkDenom === 'pot' ? s.pot : s.act)), raw: stages.map(s => s.sd), backgroundColor: '#3b82f6', borderRadius: 2 },
+            { label: 'Other Dealer', data: stages.map(s => pctNum(s.od, _brkDenom === 'pot' ? s.pot : s.act)), raw: stages.map(s => s.od), backgroundColor: '#f59e0b', borderRadius: 2 }
+          ];
+          if (_brkDenom === 'pot') {
+            ds.push({ label: 'Belum Servis', data: stages.map(s => pctNum(s.notYet, s.pot)), raw: stages.map(s => s.notYet), backgroundColor: '#e2e8f0', borderRadius: 2 });
+          }
+          _chartTcareDealerBrk = new Chart(cv.getContext('2d'), {
+            type: 'bar',
+            data: { labels: stages.map(s => s.code), datasets: ds },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11, weight: '600' } } },
+                tooltip: {
+                  callbacks: {
+                    label: ctx => {
+                      const qty = ctx.dataset.raw ? ctx.dataset.raw[ctx.dataIndex] : 0;
+                      return ` ${ctx.dataset.label}: ${qty.toLocaleString('id-ID')} unit (${String(ctx.parsed.y).replace('.', ',')}%)`;
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: { stacked: true, grid: { display: false } },
+                y: { stacked: true, min: 0, max: 100, ticks: { callback: v => v + '%', font: { size: 10 } } }
+              }
+            }
+          });
+        }
+
+        // Top leakage dealers
+        const renderDealerList = (elId, items, totalCat, barCls) => {
+          const el = document.getElementById(elId);
+          if (!el) return;
+          if (!items || !items.length) {
+            el.innerHTML = '<div class="text-slate-400 italic">Tidak ada unit pada kategori ini.</div>';
+            return;
+          }
+          el.innerHTML = items.map((d, idx) => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-slate-700"><span class="font-bold text-slate-400 mr-1">${idx + 1}.</span>${escHtml(d.name)}</span>
+              <span class="font-bold text-slate-900 whitespace-nowrap">${d.qty.toLocaleString('id-ID')} <span class="text-[10px] font-semibold ${barCls}">(${fmtBrkPct(d.qty, totalCat)})</span></span>
+            </div>`).join('');
+        };
+        renderDealerList('brkTopSameDealer', sc.topSameDealers, t.sd, 'text-blue-700');
+        renderDealerList('brkTopOtherDealer', sc.topOtherDealers, t.od, 'text-amber-700');
+
+        // Section B: Ranking table (Model / Segment / Customer Type)
+        const rawList = _brkDim === 'segment' ? (sc.segments || [])
+          : _brkDim === 'cust' ? (sc.customerTypes || [])
+          : (sc.models || []);
+        const minPot = Boolean(document.getElementById('brkMinPotChk')?.checked);
+        let list = minPot ? rawList.filter(x => x.pot >= 10) : rawList.slice();
+
+        // Top 3 strongest & bottom 3 weakest (prioritaskan volume >= 10 jika tersedia agar outlier 1 unit tidak bias)
+        const hlPool = rawList.filter(x => x.pot >= 10).length >= 3 ? rawList.filter(x => x.pot >= 10) : rawList.slice();
+        const byPmDesc = [...hlPool].sort((a, b) => (b.act / Math.max(1, b.pot)) - (a.act / Math.max(1, a.pot)) || b.pot - a.pot);
+        const strongest = byPmDesc.slice(0, 3);
+        const weakest = [...byPmDesc].reverse().slice(0, 3);
+        const renderHl = (elId, arr, pctCls) => {
+          const el = document.getElementById(elId);
+          if (!el) return;
+          if (!arr.length) { el.innerHTML = '<div class="text-slate-400 italic">Data belum tersedia.</div>'; return; }
+          el.innerHTML = arr.map((x, idx) => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate font-semibold text-slate-800">${idx + 1}. ${escHtml(x.name)}${x.segment && _brkDim === 'model' ? ` <span class="text-[10px] font-normal text-slate-500">(${escHtml(x.segment)})</span>` : ''}</span>
+              <span class="whitespace-nowrap font-extrabold ${pctCls}">${fmtBrkPct(x.act, x.pot)} <span class="text-[10px] font-normal text-slate-500">(${x.act.toLocaleString('id-ID')}/${x.pot.toLocaleString('id-ID')})</span></span>
+            </div>`).join('');
+        };
+        renderHl('brkTopStrongest', strongest, 'text-emerald-700');
+        renderHl('brkTopWeakest', weakest, 'text-red-600');
+
+        const sortMode = document.getElementById('brkSortSelect')?.value || 'pm_desc';
+        list.sort((a, b) => {
+          const pa = a.pot > 0 ? a.act / a.pot : 0;
+          const pb = b.pot > 0 ? b.act / b.pot : 0;
+          const sa = a.act > 0 ? a.so / a.act : 0;
+          const sb = b.act > 0 ? b.so / b.act : 0;
+          if (sortMode === 'pm_asc') return pa - pb || b.pot - a.pot;
+          if (sortMode === 'so_desc') return sb - sa || b.so - a.so;
+          if (sortMode === 'gap_desc') return b.notYet - a.notYet || pa - pb;
+          if (sortMode === 'pot_desc') return b.pot - a.pot || pb - pa;
+          return pb - pa || b.pot - a.pot;
+        });
+
+        const dimLabel = _brkDim === 'segment' ? 'segment' : _brkDim === 'cust' ? 'tipe customer' : 'model';
+        setText('brkRankSub', `Menampilkan ${list.length} dari ${rawList.length} ${dimLabel}. Highlight Top/Bottom 3 menggunakan volume ${rawList.filter(x => x.pot >= 10).length >= 3 ? 'minimal 10 potensi' : 'seluruh data'}.`);
+
+        const rTbody = document.getElementById('brkRankTbody');
+        if (rTbody) {
+          if (!list.length) {
+            rTbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data pada filter ini. Nonaktifkan centang "Min. 10 potensi".</td></tr>';
+          } else {
+            rTbody.innerHTML = list.map((x, idx) => {
+              const pm = x.pot > 0 ? (x.act / x.pot) * 100 : 0;
+              const barColor = pm >= targetPct ? 'bg-emerald-500' : (pm >= targetPct - 5 ? 'bg-amber-400' : 'bg-red-500');
+              const txtColor = pm >= targetPct ? 'text-emerald-700' : (pm >= targetPct - 5 ? 'text-amber-700' : 'text-red-600');
+              const segBadge = (x.segment && _brkDim === 'model')
+                ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-semibold">${escHtml(x.segment)}</span>`
+                : '';
+              return `<tr class="hover:bg-slate-50">
+                <td class="py-2 px-2.5 text-center font-bold text-slate-400">${idx + 1}</td>
+                <td class="py-2 px-3 font-bold text-slate-900 whitespace-nowrap">${escHtml(x.name)}${segBadge}</td>
+                <td class="py-2 px-2.5 text-right text-slate-700">${x.pot.toLocaleString('id-ID')}</td>
+                <td class="py-2 px-2.5 text-right text-slate-700">${x.act.toLocaleString('id-ID')}</td>
+                <td class="py-2 px-3">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden min-w-[64px]">
+                      <div class="h-full ${barColor} rounded-full" style="width:${Math.min(100, Math.max(0, pm)).toFixed(1)}%"></div>
+                    </div>
+                    <span class="font-extrabold ${txtColor} w-11 text-right">${fmtBrkPct(x.act, x.pot)}</span>
+                  </div>
+                </td>
+                <td class="py-2 px-2.5 text-right text-emerald-800 whitespace-nowrap">${fmtCell(x.so, x)}</td>
+                <td class="py-2 px-2.5 text-right text-blue-800 whitespace-nowrap">${fmtCell(x.sd, x)}</td>
+                <td class="py-2 px-2.5 text-right text-amber-800 whitespace-nowrap">${fmtCell(x.od, x)}</td>
+                <td class="py-2 px-2.5 text-right font-semibold text-red-700">${x.notYet.toLocaleString('id-ID')}</td>
+              </tr>`;
+            }).join('');
+          }
+        }
+      }
+
+      async function openTcareBreakdownModal(forceRefresh) {
+        const modal = document.getElementById('modalTcareBreakdown');
+        const loadBox = document.getElementById('brkLoadingBox');
+        const errBox = document.getElementById('brkErrorBox');
+        const errMsg = document.getElementById('brkErrorMsg');
+        const contentBox = document.getElementById('brkContentBox');
+        const pill = document.getElementById('brkProgramPill');
+        const meta = document.getElementById('brkMetaSub');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        try { lucide.createIcons({ root: modal }); } catch (_) {}
+
+        const progParam = getSelectedProgramParam();
+        const progLabel = progParam === 'ALL' ? 'Semua Program (6)' : progParam;
+        if (pill) pill.textContent = progLabel;
+
+        if (!forceRefresh && _tcareBreakdownCache.has(progParam)) {
+          _brkActiveData = _tcareBreakdownCache.get(progParam);
+          if (loadBox) loadBox.classList.add('hidden');
+          if (errBox) errBox.classList.add('hidden');
+          if (contentBox) contentBox.classList.remove('hidden');
+          if (meta) meta.textContent = `Sheet ${_brkActiveData.sourceSheet || 'Raw'} • Nasmoco Purwokerto (${(_brkActiveData.totalPurwokerto || 0).toLocaleString('id-ID')} unit) • ${_brkActiveData.cutoffLabel || ''} • Update ${_brkActiveData.generatedAt || '-'}`;
+          renderTcareBreakdownView();
+          return;
+        }
+
+        if (loadBox) loadBox.classList.remove('hidden');
+        if (errBox) errBox.classList.add('hidden');
+        if (contentBox) contentBox.classList.add('hidden');
+
+        try {
+          const gasUrl = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 60000);
+          const nc = forceRefresh ? '&nocache=1' : '';
+          const resp = await fetch(`${gasUrl}?action=tcareBreakdown&program=${encodeURIComponent(progParam)}${nc}&t=${Date.now()}`, { signal: ctrl.signal });
+          clearTimeout(tid);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (json && json.status === 'error') throw new Error(json.message || 'Gagal menghitung breakdown.');
+          if (!json || !json.annual || !json.annual.total) {
+            throw new Error('Code.gs versi terbaru belum di-deploy. Di Apps Script klik Deploy → Manage deployments → Edit → New version → Deploy.');
+          }
+          _tcareBreakdownCache.set(progParam, json);
+          _brkActiveData = json;
+          if (meta) meta.textContent = `Sheet ${json.sourceSheet || 'Raw'} • Nasmoco Purwokerto (${(json.totalPurwokerto || 0).toLocaleString('id-ID')} unit) • ${json.cutoffLabel || ''} • Update ${json.generatedAt || '-'}`;
+          if (loadBox) loadBox.classList.add('hidden');
+          if (contentBox) contentBox.classList.remove('hidden');
+          renderTcareBreakdownView();
+        } catch (err) {
+          if (loadBox) loadBox.classList.add('hidden');
+          if (errBox) errBox.classList.remove('hidden');
+          if (errMsg) errMsg.textContent = (err && err.name === 'AbortError')
+            ? 'Waktu tunggu habis saat membaca Sheet Raw CFAM. Silakan klik Coba Lagi.'
+            : (err && err.message ? err.message : 'Gagal memuat breakdown PM Rate.');
+        }
+      }
+
+      function exportTcareBreakdownExcel() {
+        if (!_brkActiveData || typeof XLSX === 'undefined' || !XLSX.utils) {
+          showToast('Data breakdown belum siap diekspor.', 'error');
+          return;
+        }
+        const sc = _brkScope === 'cumulative' ? _brkActiveData.cumulative : _brkActiveData.annual;
+        const pctRaw = (n, d) => d > 0 ? Math.round((n / d) * 1000) / 10 : 0;
+        const wb = XLSX.utils.book_new();
+        const stRows = [['Tahap', 'KM', 'Potensi', 'Actual PM', 'PM Rate (%)', 'Same Outlet Qty', 'Same Outlet (% Act)', 'Same Outlet (% Pot)', 'Same Dealer Qty', 'Same Dealer (% Act)', 'Other Dealer Qty', 'Other Dealer (% Act)', 'Belum Servis']];
+        sc.stages.forEach(s => stRows.push([s.stage, s.km, s.pot, s.act, pctRaw(s.act, s.pot), s.so, pctRaw(s.so, s.act), pctRaw(s.so, s.pot), s.sd, pctRaw(s.sd, s.act), s.od, pctRaw(s.od, s.act), s.notYet]));
+        const t = sc.total;
+        stRows.push(['TOTAL', '-', t.pot, t.act, pctRaw(t.act, t.pot), t.so, pctRaw(t.so, t.act), pctRaw(t.so, t.pot), t.sd, pctRaw(t.sd, t.act), t.od, pctRaw(t.od, t.act), t.notYet]);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stRows), 'Breakdown_Tahap');
+
+        const mkRankSheet = (arr, withSeg) => {
+          const hdr = withSeg
+            ? ['Rank', 'Model', 'Segment', 'Potensi', 'Actual', 'PM Rate (%)', 'Same Outlet', 'SO (% Act)', 'Same Dealer', 'SD (% Act)', 'Other Dealer', 'OD (% Act)', 'Gap Belum Servis']
+            : ['Rank', 'Kategori', 'Potensi', 'Actual', 'PM Rate (%)', 'Same Outlet', 'SO (% Act)', 'Same Dealer', 'SD (% Act)', 'Other Dealer', 'OD (% Act)', 'Gap Belum Servis'];
+          const rows = [hdr];
+          arr.forEach((x, i) => rows.push(withSeg
+            ? [i + 1, x.name, x.segment || '', x.pot, x.act, pctRaw(x.act, x.pot), x.so, pctRaw(x.so, x.act), x.sd, pctRaw(x.sd, x.act), x.od, pctRaw(x.od, x.act), x.notYet]
+            : [i + 1, x.name, x.pot, x.act, pctRaw(x.act, x.pot), x.so, pctRaw(x.so, x.act), x.sd, pctRaw(x.sd, x.act), x.od, pctRaw(x.od, x.act), x.notYet]
+          ));
+          return XLSX.utils.aoa_to_sheet(rows);
+        };
+        XLSX.utils.book_append_sheet(wb, mkRankSheet(sc.models || [], true), 'Ranking_Model');
+        XLSX.utils.book_append_sheet(wb, mkRankSheet(sc.segments || [], false), 'Ranking_Segment');
+        const todayTag = getTodayIsoLocal ? getTodayIsoLocal() : new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Breakdown_PMRate_TCARE_${_brkScope}_${todayTag}.xlsx`);
+        showToast('Excel Analisa Breakdown PM Rate berhasil diunduh!', 'success');
+      }
+
+      document.getElementById('btnOpenPmBreakdown')?.addEventListener('click', () => openTcareBreakdownModal(false));
+      document.getElementById('closeModalBreakdown')?.addEventListener('click', () => document.getElementById('modalTcareBreakdown')?.classList.add('hidden'));
+      document.getElementById('modalTcareBreakdown')?.addEventListener('click', e => { if (e.target.id === 'modalTcareBreakdown') e.currentTarget.classList.add('hidden'); });
+      document.getElementById('btnRefreshBreakdown')?.addEventListener('click', () => openTcareBreakdownModal(true));
+      document.getElementById('btnRetryBreakdown')?.addEventListener('click', () => openTcareBreakdownModal(true));
+      document.getElementById('btnExportBreakdownXlsx')?.addEventListener('click', exportTcareBreakdownExcel);
+      document.getElementById('brkScopeAnnual')?.addEventListener('click', () => { _brkScope = 'annual'; renderTcareBreakdownView(); });
+      document.getElementById('brkScopeCum')?.addEventListener('click', () => { _brkScope = 'cumulative'; renderTcareBreakdownView(); });
+      document.getElementById('brkDenomAct')?.addEventListener('click', () => { _brkDenom = 'act'; renderTcareBreakdownView(); });
+      document.getElementById('brkDenomPot')?.addEventListener('click', () => { _brkDenom = 'pot'; renderTcareBreakdownView(); });
+      document.getElementById('brkDimModel')?.addEventListener('click', () => { _brkDim = 'model'; renderTcareBreakdownView(); });
+      document.getElementById('brkDimSegment')?.addEventListener('click', () => { _brkDim = 'segment'; renderTcareBreakdownView(); });
+      document.getElementById('brkDimCust')?.addEventListener('click', () => { _brkDim = 'cust'; renderTcareBreakdownView(); });
+      document.getElementById('brkSortSelect')?.addEventListener('change', renderTcareBreakdownView);
+      document.getElementById('brkMinPotChk')?.addEventListener('change', renderTcareBreakdownView);
       document.getElementById('closeModalGap').addEventListener('click', () => document.getElementById('modalTcareGap').classList.add('hidden'));
       document.getElementById('tbodyGapStages').addEventListener('click', e => {
         const btn = e.target.closest('.btn-drill-deficit');
