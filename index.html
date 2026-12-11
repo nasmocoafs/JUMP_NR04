@@ -798,7 +798,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="text-sm font-bold text-slate-900">Funneling Reminder MRA (8 Tahap Berjenjang)</h3>
-            <p class="text-xs text-slate-500">Target Connected = 90% Attacklist &bull; Target BOC = 35% Tgt Connected &bull; Target Show = 95% Tgt BOC &bull; Target CAI = CAI Projection</p>
+            <p class="text-xs text-slate-500">Target WA &amp; Call = 100% Attacklist &bull; Target Connected = 90% Attacklist &bull; Target BOC = 35% Tgt Connected &bull; Target Show = 95% Tgt BOC &bull; Target CAI = CAI Projection (Booking + Non-Booking)</p>
           </div>
         </div>
         <div id="funnel8Grid" class="space-y-2 py-2"></div>
@@ -967,6 +967,10 @@
             <option value="Booking">Booking</option>
             <option value="Show">Show</option>
             <option value="CAI (No WO)">CAI (No WO)</option>
+          </select>
+
+          <select id="execReasonFilter" aria-label="Filter Reason Not CAI (Belum Datang)" title="Filter pelanggan yang belum datang (belum CAI) berdasarkan Reason Not CAI" class="text-xs sm:text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]">
+            <option value="ALL">Semua Reason Not CAI</option>
           </select>
         </div>
 
@@ -1599,7 +1603,7 @@
             </div>
             <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
               <li>Pada tab <strong>T-CARE Same Outlet</strong>, pantau <em>PM Rate Annual vs Cumulative</em> dan klik rasio merah / <strong>DEFISIT &rarr;</strong> untuk langsung menyaring VIN yang paling berdampak ke target 91%.</li>
-              <li>Gunakan tombol <strong>Fokus Prio. 1A (CFAM)</strong> untuk mengamankan pelanggan yang belum telat, lalu lanjutkan ke <strong>Prio. 1B (Punctual)</strong> dan <strong>Prio. 2–3 (Telat)</strong> (hanya unit aktif DEC &le; 36 bulan yang tampil).</li>
+              <li>Gunakan filter <strong>Prioritas T-CARE</strong> untuk mengamankan pelanggan <strong>Prio. 1A (Early)</strong> yang belum telat, lalu lanjutkan ke <strong>Prio. 1B (Punctual)</strong> dan <strong>Prio. 2–3 (Telat)</strong> (hanya unit aktif DEC &le; 36 bulan yang tampil).</li>
               <li>MRA cukup mengisi tanggal pada kolom <strong>WA Blast s/d Contacted</strong> serta <strong>Alasan Belum Masuk (Verbatim)</strong>. Kolom <em>Booking, Show, dan CAI</em> dikunci 100% dari data DMS.</li>
             </ul>
           </div>
@@ -2394,7 +2398,6 @@
                   <th class="py-2 px-2 font-bold">Tgl DEC</th>
                   <th class="py-2 px-2 font-bold">Prioritas</th>
                   <th class="py-2 px-2 font-bold">Jatuh Tempo</th>
-                  <th class="py-2 px-2 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody id="tbodyGapVins" class="divide-y divide-slate-100"></tbody>
@@ -2730,6 +2733,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           execType: 'T-CARE Same Outlet',
           execPriority: 'ALL',
           execStatus: 'ALL',
+          execReason: 'ALL',
           execPage: 1,
           execSortKey: '',
           execSortDir: 'asc',
@@ -2932,6 +2936,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         saveProgressStore(map);
       }
 
+      // Validasi isi sel tanggal / No WO (abaikan string kosong, strip, dan '0')
+      function hasCellVal(v) {
+        if (v === null || v === undefined || v === false) return false;
+        const s = String(v).trim();
+        return s !== '' && s !== '-' && s !== '\u2014' && s !== '\u2013' && s !== '0' && s.toLowerCase() !== 'null' && s.toLowerCase() !== 'undefined';
+      }
+
       // Terapkan ulang seluruh progress tersimpan (Cloud + Lokal) agar tidak pernah hilang saat refresh/sync
       function applySavedProgressOverlays(cloudMap) {
         const localMap = loadProgressStore();
@@ -2956,9 +2967,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           if (ov.callDate !== undefined && ov.callDate !== '') u.callDate = ov.callDate;
           if (ov.connDate !== undefined && ov.connDate !== '') u.connDate = ov.connDate;
           if (ov.contDate !== undefined && ov.contDate !== '') u.contDate = ov.contDate;
-          if (ov.bookDate !== undefined && ov.bookDate !== '') u.bookDate = ov.bookDate;
-          if (ov.showDate !== undefined && ov.showDate !== '') u.showDate = ov.showDate;
-          if (ov.noWo !== undefined && ov.noWo !== '') u.noWo = ov.noWo;
+          if (ov.bookDate !== undefined && hasCellVal(ov.bookDate)) u.bookDate = ov.bookDate;
+          if (ov.showDate !== undefined && hasCellVal(ov.showDate) && hasCellVal(u.bookDate)) u.showDate = ov.showDate;
+          if (ov.noWo !== undefined && hasCellVal(ov.noWo)) u.noWo = ov.noWo;
           if (ov.reason !== undefined && ov.reason !== '') u.reason = ov.reason;
           if (ov.notes !== undefined && ov.notes !== '') u.notes = ov.notes;
           if (ov.mra !== undefined && ov.mra !== '') u.mra = ov.mra;
@@ -2971,14 +2982,14 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           }
           const ovRk = STATUS_RANK[ov.status] || 0;
           const curRk = STATUS_RANK[u.status] || 0;
-          if (ovRk > curRk) u.status = ov.status;
-          if (u.noWo) u.status = 'CAI (No WO)';
-          else if (u.showDate && (STATUS_RANK[u.status] || 0) < 6) u.status = 'Show';
-          else if (u.bookDate && (STATUS_RANK[u.status] || 0) < 5) u.status = 'Booking';
-          else if (u.contDate && (STATUS_RANK[u.status] || 0) < 4) u.status = 'Contacted';
-          else if (u.connDate && (STATUS_RANK[u.status] || 0) < 3) u.status = 'Connected';
-          else if (u.callDate && (STATUS_RANK[u.status] || 0) < 2) u.status = 'Call';
-          else if (u.waDate && (STATUS_RANK[u.status] || 0) < 1) u.status = 'WA Blast';
+          if (ovRk > curRk && !(ovRk === 6 && !hasCellVal(u.bookDate))) u.status = ov.status;
+          if (hasCellVal(u.noWo)) u.status = 'CAI (No WO)';
+          else if (hasCellVal(u.bookDate) && hasCellVal(u.showDate) && (STATUS_RANK[u.status] || 0) < 6) u.status = 'Show';
+          else if (hasCellVal(u.bookDate) && (STATUS_RANK[u.status] || 0) < 5) u.status = 'Booking';
+          else if (hasCellVal(u.contDate) && (STATUS_RANK[u.status] || 0) < 4) u.status = 'Contacted';
+          else if (hasCellVal(u.connDate) && (STATUS_RANK[u.status] || 0) < 3) u.status = 'Connected';
+          else if (hasCellVal(u.callDate) && (STATUS_RANK[u.status] || 0) < 2) u.status = 'Call';
+          else if (hasCellVal(u.waDate) && (STATUS_RANK[u.status] || 0) < 1) u.status = 'WA Blast';
           u.updatedAt = Math.max(Number(u.updatedAt) || 0, Number(ov.updatedAt) || 0);
         });
       }
@@ -3348,7 +3359,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         let tcareVol = 0, tcareCaiProj = 0, tcareActCai = 0;
         let nonTcareVol = 0, nonTcareCaiProj = 0, nonTcareActCai = 0;
 
-        let fWa = 0, fCall = 0, fConn = 0, fCont = 0, fBook = 0, fShow = 0, fCai = 0;
+        let fWa = 0, fCall = 0, fConn = 0, fCont = 0, fBook = 0, fShow = 0, fCai = 0, fCaiFromBook = 0;
         let pendingCount = 0;
 
         const perType = ATTACKLIST_TYPES.map(t => {
@@ -3357,34 +3368,50 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           const ratio = Number(plan.ratios[t.key]) || 0;
           const estCai = Math.round(vol * (ratio / 100));
 
-          let wa = 0, call = 0, conn = 0, cont = 0, book = 0, show = 0, cai = 0;
+          let wa = 0, call = 0, conn = 0, cont = 0, book = 0, show = 0, cai = 0, caiFromBook = 0;
           subset.forEach(u => {
             const rk = STATUS_RANK[u.status] || 0;
             if (rk === 0) pendingCount++;
-            const isSheetRow = String(u.id || '').startsWith('hist_') || String(u.id || '').startsWith('live_');
-            if (isSheetRow) {
-              // Hitung persis seperti rumus COUNTIFS di SUMMARY_BULANAN (per kolom terisi, bukan kumulatif status!)
-              if (u.waDate) wa++;
-              if (u.callDate) call++;
-              if (u.connDate) conn++;
-              if (u.contDate) cont++;
-              if (u.bookDate) book++;
-              if (u.showDate) show++;
-              if (u.noWo) cai++;
+            const idStr = String(u.id || '');
+            const isHistRow = idStr.startsWith('hist_');
+            const isLiveRow = idStr.startsWith('live_');
+            let hasWa, hasCall, hasConn, hasCont, hasBook, hasShow, hasCai;
+            if (isHistRow || isLiveRow) {
+              // Standar funnel SUMMARY_BULANAN Purwokerto:
+              // Call >= Connected >= Contacted, Show subset ketat dari Booking, dan CAI = Booking + Non-Booking
+              hasWa = hasCellVal(u.waDate);
+              hasCont = hasCellVal(u.contDate);
+              hasConn = hasCellVal(u.connDate) || hasCont;
+              hasCall = hasCellVal(u.callDate) || hasConn;
+              hasBook = hasCellVal(u.bookDate);
+              hasCai = hasCellVal(u.noWo);
+              hasShow = isHistRow
+                ? (hasBook && hasCellVal(u.showDate))
+                : (hasBook && (hasCellVal(u.showDate) || hasCai));
             } else {
-              if (u.waDate || rk >= 1) wa++;
-              if (u.callDate || rk >= 2) call++;
-              if (u.connDate || rk >= 3) conn++;
-              if (u.contDate || rk >= 4) cont++;
-              if (u.bookDate || rk >= 5) book++;
-              if (u.showDate || rk >= 6) show++;
-              if (u.noWo || rk >= 7) cai++;
+              hasWa = hasCellVal(u.waDate) || rk >= 1;
+              hasCont = hasCellVal(u.contDate) || rk >= 4;
+              hasConn = hasCellVal(u.connDate) || rk >= 3 || hasCont;
+              hasCall = hasCellVal(u.callDate) || rk >= 2 || hasConn;
+              hasBook = hasCellVal(u.bookDate) || rk === 5 || rk === 6;
+              hasCai = hasCellVal(u.noWo) || rk >= 7;
+              hasShow = hasBook && (hasCellVal(u.showDate) || rk >= 6 || hasCai);
+            }
+            if (hasWa) wa++;
+            if (hasCall) call++;
+            if (hasConn) conn++;
+            if (hasCont) cont++;
+            if (hasBook) book++;
+            if (hasShow) show++;
+            if (hasCai) {
+              cai++;
+              if (hasBook) caiFromBook++;
             }
           });
 
           totalAttacklist += vol;
           totalCaiProjection += estCai;
-          fWa += wa; fCall += call; fConn += conn; fCont += cont; fBook += book; fShow += show; fCai += cai;
+          fWa += wa; fCall += call; fConn += conn; fCont += cont; fBook += book; fShow += show; fCai += cai; fCaiFromBook += caiFromBook;
 
           if (t.group === 'T-CARE') {
             tcareVol += vol; tcareCaiProj += estCai; tcareActCai += cai;
@@ -3405,7 +3432,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
           return {
             ...t, vol, ratio, estCai, tgtCaiMtd, tgtBocMtd, tgtConnMtd,
-            wa, call, conn, cont, book, show, cai,
+            wa, call, conn, cont, book, show, cai, caiFromBook,
             tgtConn, tgtBoc, tgtShow
           };
         });
@@ -3472,6 +3499,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           tcareActCai += diffCai;
           fCai = effectiveCai;
         }
+        const fCaiNonBook = Math.max(0, fCai - fCaiFromBook);
         // Sinkronisasi ketat Actual CPUS bulan histori dengan Master AO Report (Col EF & Booking Initiative Col EM)
         // Strict: HANYA berlaku untuk bulan histori (< bulan berjalan) & tidak menimpa upload 424A manual
         const isHistPeriod = Boolean(state.period && state.period < getCurrentYearMonth());
@@ -3490,7 +3518,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
         // Funnel 8-stage targets
         const tgtWa = totalAttacklist;
-        const tgtCall = Math.round(totalAttacklist * 0.82);
+        const tgtCall = totalAttacklist;
         const tgtConn = Math.round(totalAttacklist * 0.90);
         const tgtCont = Math.round(tgtConn * 0.70);
         const tgtBoc = Math.round(tgtConn * 0.35);
@@ -3517,7 +3545,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           tgtRevM, tgtTgpM, tgtPsdnM, estRevM, estTgpM, estPsdnM,
           totalHK, elapsedHK, remainHK, mtdTargetCpus, mtdTargetCai,
           bookingInitActual, walkInActual, actualCpus, gapCpusFull, idealPace, actualPace, gapPace,
-          fWa, fCall, fConn, fCont, fBook, fShow, fCai, pendingCount,
+          fWa, fCall, fConn, fCont, fBook, fShow, fCai, fCaiFromBook, fCaiNonBook, pendingCount,
           tgtWa, tgtCall, tgtConn, tgtCont, tgtBoc, tgtShow, tgtCai,
           reasonList
         };
@@ -3928,7 +3956,19 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('funnel8Grid').innerHTML = stages.map((s, idx) => {
           const volRatio = Math.max(24, Math.round((s.act / maxAct) * 100));
           const prevAct = idx > 0 ? stages[idx - 1].act : s.act;
-          const convStep = idx === 0 ? '100%' : `${safePct(s.act, prevAct)}%`;
+          const convPct = idx === 0 ? 100 : safePct(s.act, prevAct);
+          let rightMetaHtml;
+          if (idx === 6) {
+            rightMetaHtml = `<span>Show Rate: <strong class="${convPct >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${convPct}%</strong> dr Book</span>`;
+          } else if (idx === 7) {
+            const caiAtkPct = safePct(m.fCai, m.totalAttacklist);
+            rightMetaHtml = `
+              <span>CAI Rate: <strong class="${caiAtkPct >= 20 ? 'text-emerald-700' : 'text-amber-700'}">${caiAtkPct}%</strong> dr Atk</span>
+              <span class="text-[9px] text-slate-400 whitespace-nowrap">Book: <strong class="text-slate-700">${m.fCaiFromBook.toLocaleString('id-ID')}</strong> &bull; Non-Book: <strong class="text-slate-700">${m.fCaiNonBook.toLocaleString('id-ID')}</strong></span>
+            `;
+          } else {
+            rightMetaHtml = `<span>Conv. Tahap: <strong class="${idx === 0 || convPct >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${convPct}%</strong></span>`;
+          }
           return `
             <div class="flex flex-col sm:flex-row items-center gap-2 group">
               <div class="w-full sm:w-36 text-left sm:text-right text-xs font-bold text-slate-700 shrink-0">${s.title}</div>
@@ -3938,9 +3978,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                   <span class="text-[11px] font-semibold opacity-90">${s.pct}% vs Tgt</span>
                 </div>
               </div>
-              <div class="w-full sm:w-44 flex sm:flex-col justify-between sm:items-start text-[10px] text-slate-500 shrink-0">
+              <div class="w-full sm:w-52 flex flex-wrap sm:flex-col justify-between sm:items-start text-[10px] text-slate-500 shrink-0 leading-tight gap-0.5">
                 <span>Tgt: <strong class="text-slate-800">${s.tgt.toLocaleString('id-ID')}</strong></span>
-                <span>Conv. Tahap: <strong class="${idx === 0 || safePct(s.act, prevAct) >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${convStep}</strong></span>
+                ${rightMetaHtml}
               </div>
             </div>
           `;
@@ -4218,6 +4258,65 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         'Pindah Domisili', 'Unit Dijual'
       ];
 
+      function isUnitNotCai(u) {
+        if (!u) return false;
+        const noWo = String(u.noWo || '').trim();
+        return u.status !== 'CAI (No WO)' && (!noWo || noWo === '-');
+      }
+
+      function buildExecReasonFilterOptions(baseItems, activeVal, isCompact) {
+        const counts = new Map();
+        const labelMap = new Map();
+        REASON_OPTIONS.forEach(opt => {
+          const clean = String(opt || '').trim();
+          if (clean) {
+            const key = clean.toLowerCase();
+            counts.set(key, 0);
+            labelMap.set(key, clean);
+          }
+        });
+        let notCaiTotal = 0, hasReasonTotal = 0, emptyReasonTotal = 0;
+        (baseItems || []).forEach(u => {
+          if (!isUnitNotCai(u)) return;
+          notCaiTotal++;
+          const r = String(u.reason || '').trim();
+          if (!r || r === '-') {
+            emptyReasonTotal++;
+          } else {
+            hasReasonTotal++;
+            const key = r.toLowerCase();
+            counts.set(key, (counts.get(key) || 0) + 1);
+            if (!labelMap.has(key)) labelMap.set(key, r);
+          }
+        });
+        const sortedKeys = Array.from(counts.keys()).sort((a, b) => {
+          const diff = (counts.get(b) || 0) - (counts.get(a) || 0);
+          if (diff !== 0) return diff;
+          return (labelMap.get(a) || a).localeCompare(labelMap.get(b) || b);
+        });
+        const cur = String(activeVal || 'ALL');
+        const curLow = cur.toLowerCase();
+        const mkOpt = (val, text, sel) => `<option value="${escHtml(val)}"${sel ? ' selected' : ''}>${escHtml(text)}</option>`;
+        const out = [
+          mkOpt('ALL', isCompact ? 'Semua Reason' : 'Semua Reason Not CAI', cur === 'ALL'),
+          mkOpt('__NOT_CAI__', `Belum CAI — Semua (${notCaiTotal.toLocaleString('id-ID')})`, cur === '__NOT_CAI__'),
+          mkOpt('__HAS_REASON__', `Belum CAI — Ada Reason (${hasReasonTotal.toLocaleString('id-ID')})`, cur === '__HAS_REASON__'),
+          mkOpt('__EMPTY__', `Belum CAI — Kosong/- (${emptyReasonTotal.toLocaleString('id-ID')})`, cur === '__EMPTY__')
+        ];
+        let matched = (cur === 'ALL' || cur === '__NOT_CAI__' || cur === '__HAS_REASON__' || cur === '__EMPTY__');
+        sortedKeys.forEach(k => {
+          const lbl = labelMap.get(k);
+          const cnt = counts.get(k) || 0;
+          const isSel = !matched && k === curLow;
+          if (isSel) matched = true;
+          out.push(mkOpt(lbl, `${lbl} (${cnt.toLocaleString('id-ID')})`, isSel));
+        });
+        if (!matched && cur) {
+          out.push(mkOpt(cur, `${cur} (0)`, true));
+        }
+        return out.join('');
+      }
+
       function toIsoDate(val) {
         if (!val) return '';
         const s = String(val).trim();
@@ -4264,7 +4363,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         `;
       }
 
-      function getJobSheetHeaders(activeType) {
+      function getJobSheetHeaders(activeType, reasonOptsHtml, activeReason) {
+        const isReasonFiltered = Boolean(activeReason && activeReason !== 'ALL');
+        const reasonSelectHtml = `<select id="execReasonColFilter" aria-label="Filter Reason Not CAI (Belum Datang)" title="Filter pelanggan yang belum datang (belum CAI) berdasarkan Reason Not CAI" class="exec-reason-col-filter mt-1 w-[142px] text-[10px] normal-case rounded border px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer ${isReasonFiltered ? 'border-red-500 bg-red-50 text-red-800 font-bold' : 'border-slate-300 bg-white text-slate-700 font-medium'}">${reasonOptsHtml || '<option value="ALL">Semua Reason</option>'}</select>`;
         const funnelCols = `
           <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">WA Blast<br/><button type="button" class="btn-open-wa-bulk mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-[9px] font-bold normal-case shadow-xs transition" title="Isi / Copy-Paste tanggal WA Blast serentak (mendukung Ctrl+C, Ctrl+V, Ctrl+D di sel)">&#128203; Isi Serentak</button></th>
           <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
@@ -4273,7 +4374,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
           <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
           <th class="py-2.5 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-          <th class="py-2.5 px-2 font-semibold whitespace-nowrap">Reason Not CAI</th>
+          <th class="py-2 px-2 font-semibold whitespace-nowrap"><div>Reason Not CAI</div>${reasonSelectHtml}</th>
           <th class="py-2.5 px-2 font-semibold whitespace-nowrap">Note</th>
           <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
         `;
@@ -4305,7 +4406,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
             <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap">Reason Not CAI</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap"><div>Reason Not CAI</div>${reasonSelectHtml}</th>
             <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap">Note</th>
             <th rowspan="2" class="py-2 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
           </tr>
@@ -4398,9 +4499,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const thn = periodParts[1] || '2026';
 
         const rkItem = STATUS_RANK[item.status] || 0;
-        const lockedBookVal = item.bookDate || '';
-        const lockedShowVal = item.showDate || '';
-        const lockedCaiVal = item.noWo || '';
+        const isLiveItem = String(item.id || '').startsWith('live_');
+        const lockedBookVal = hasCellVal(item.bookDate) ? item.bookDate : '';
+        const lockedCaiVal = hasCellVal(item.noWo) ? item.noWo : '';
+        const lockedShowVal = lockedBookVal ? (hasCellVal(item.showDate) ? item.showDate : (isLiveItem && lockedCaiVal ? 'Show \u2713' : '')) : '';
         const funnelCells = `
           ${getEditableDateCell(item, 1, 'waDate', 'WA Blast')}
           ${getEditableDateCell(item, 2, 'callDate', 'Call')}
@@ -4417,9 +4519,6 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           <td class="py-2 px-2 max-w-[150px] truncate text-slate-500" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</td>
           <td class="py-2 px-3 text-right whitespace-nowrap">
             <div class="inline-flex items-center gap-1">
-              <button type="button" data-wa-id="${escHtml(item.id)}" class="btn-wa-unit inline-flex items-center gap-1 px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[10px] transition" title="Kirim WA">
-                <i data-lucide="message-circle" class="w-3 h-3"></i><span>WA</span>
-              </button>
               ${rkItem < 5 ? `<button type="button" data-push-tms-id="${escHtml(item.id)}" class="btn-push-tms inline-flex items-center gap-1 px-2 py-1 rounded font-semibold text-[10px] transition ${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-amber-500 text-white hover:bg-amber-600'}" title="${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'Sudah di-push ke antrean TMS (klik untuk batal)' : 'Push langsung unit ini ke antrean Reminder TMS'}">
                 <i data-lucide="truck" class="w-3 h-3"></i><span>${(item.pushedToTms || String(item.notes || '').includes('[PUSH TMS]')) ? 'Di TMS ✓' : 'Push TMS'}</span>
               </button>` : ''}
@@ -4885,7 +4984,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const stageFilter = (document.getElementById('tcareStageFilter') && isTcareSo) ? document.getElementById('tcareStageFilter').value : 'ALL';
 
         const q = state.execSearch.trim().toLowerCase();
-        const filtered = sheetItems.filter(item => {
+        const activeReason = state.execReason || 'ALL';
+        const baseFiltered = sheetItems.filter(item => {
           if (state.execPriority !== 'ALL' && getPriorityBySegment(item.segment) !== state.execPriority) return false;
           if (state.execStatus !== 'ALL' && item.status !== state.execStatus) return false;
           if (isTcareAny) {
@@ -4902,6 +5002,24 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             if (!hay.includes(q)) return false;
           }
           return true;
+        });
+
+        const topReasonSel = document.getElementById('execReasonFilter');
+        if (topReasonSel) {
+          topReasonSel.innerHTML = buildExecReasonFilterOptions(baseFiltered, activeReason, false);
+          topReasonSel.className = activeReason !== 'ALL'
+            ? 'text-xs sm:text-sm rounded-lg border border-red-400 bg-red-50 px-3 py-2 text-red-800 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]'
+            : 'text-xs sm:text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]';
+        }
+        const colReasonOptsHtml = buildExecReasonFilterOptions(baseFiltered, activeReason, true);
+
+        const filtered = activeReason === 'ALL' ? baseFiltered.slice() : baseFiltered.filter(item => {
+          if (!isUnitNotCai(item)) return false;
+          const r = String(item.reason || '').trim();
+          if (activeReason === '__NOT_CAI__') return true;
+          if (activeReason === '__HAS_REASON__') return r !== '' && r !== '-';
+          if (activeReason === '__EMPTY__') return r === '' || r === '-';
+          return r.toLowerCase() === activeReason.toLowerCase();
         });
 
         if (state.execSortKey) {
@@ -4939,7 +5057,19 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           bulkDateEl.value = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, '0')}-${String(dNow.getDate()).padStart(2, '0')}`;
         }
 
-        document.getElementById('execResultCount').textContent = `Menampilkan ${filtered.length.toLocaleString('id-ID')} dari ${sheetItems.length.toLocaleString('id-ID')} unit`;
+        const resCountEl = document.getElementById('execResultCount');
+        if (resCountEl) {
+          const baseTxt = `Menampilkan ${filtered.length.toLocaleString('id-ID')} dari ${sheetItems.length.toLocaleString('id-ID')} unit`;
+          if (activeReason !== 'ALL') {
+            const rLabel = activeReason === '__NOT_CAI__' ? 'Semua Belum CAI'
+              : activeReason === '__HAS_REASON__' ? 'Ada Reason (Belum CAI)'
+              : activeReason === '__EMPTY__' ? 'Kosong / - (Belum CAI)'
+              : `${activeReason} (Belum CAI)`;
+            resCountEl.innerHTML = `${baseTxt} <span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">Reason: ${escHtml(rLabel)} <button type="button" id="btnResetExecReason" class="hover:text-red-900 ml-0.5" title="Reset filter Reason">&times;</button></span>`;
+          } else {
+            resCountEl.textContent = baseTxt;
+          }
+        }
         document.getElementById('pageInfoText').textContent = `Halaman ${state.execPage} dari ${totalPages} (${filtered.length.toLocaleString('id-ID')} unit)`;
         document.getElementById('btnPagePrev').disabled = state.execPage <= 1;
         document.getElementById('btnPageNext').disabled = state.execPage >= totalPages;
@@ -4951,7 +5081,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             : 'type-pill flex items-center gap-1.5 px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:bg-slate-50 rounded-t-lg transition';
         });
 
-        document.getElementById('theadAttacklist').innerHTML = getJobSheetHeaders(state.execType);
+        document.getElementById('theadAttacklist').innerHTML = getJobSheetHeaders(state.execType, colReasonOptsHtml, activeReason);
 
         const tbody = document.getElementById('tbodyAttacklist');
         if (pageSlice.length === 0) {
@@ -5115,7 +5245,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const msg = `Halo Bapak/Ibu ${unit.customer},\n\nPerkenalkan saya ${unit.mra}, Maintenance Reminder Advisor *Nasmoco Purwokerto* (Presisi, Transparan & Peduli).\n\nMengingatkan jadwal perawatan untuk *${unit.model}* (No. Rangka: ${unit.vin}).\n${typeCopy[unit.attackType] || ''}\n\nApakah Bapak/Ibu berkenan kami bantu jadwalkan *Booking Service* minggu ini agar bebas antre? Mohon info hari & jam yang paling nyaman.\n\nTerima kasih, salam sehat selalu.`;
         document.getElementById('waTargetMeta').textContent = `${unit.customer} • ${unit.attackType} (${unit.phone})`;
         document.getElementById('waMessageText').value = msg;
-        document.getElementById('btnWaOpenLink').href = `https://wa.me/${formatPhoneWa(unit.phone)}?text=${encodeURIComponent(msg)}`;
+        const _waNum = formatPhoneWa(unit.phone);
+        const _waLink = document.getElementById('btnWaOpenLink');
+        if (_waLink) {
+          _waLink.href = _waNum ? `https://wa.me/${_waNum}?text=${encodeURIComponent(msg)}` : '#';
+          _waLink.classList.toggle('hidden', !_waNum);
+        }
         document.getElementById('modalWa').classList.remove('hidden');
       }
 
@@ -5442,11 +5577,41 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         renderExecution();
         setTimeout(enhanceAllTablesWithSortAndFilter, 40);
       });
+      function applyExecReasonFilter(val, preserveScroll) {
+        const scroller = preserveScroll ? document.querySelector('#viewExecution .table-scroll') : null;
+        const prevLeft = scroller ? scroller.scrollLeft : 0;
+        state.execReason = val || 'ALL';
+        state.execPage = 1;
+        renderExecution();
+        if (preserveScroll && scroller) {
+          scroller.scrollLeft = prevLeft;
+          requestAnimationFrame(() => { scroller.scrollLeft = prevLeft; });
+        }
+        setTimeout(() => {
+          enhanceAllTablesWithSortAndFilter();
+          if (preserveScroll && scroller) scroller.scrollLeft = prevLeft;
+        }, 40);
+      }
       document.getElementById('execStatusFilter').addEventListener('change', e => {
         state.execStatus = e.target.value;
         state.execPage = 1;
         renderExecution();
         setTimeout(enhanceAllTablesWithSortAndFilter, 40);
+      });
+      document.getElementById('execReasonFilter')?.addEventListener('change', e => {
+        applyExecReasonFilter(e.target.value, false);
+      });
+      document.getElementById('theadAttacklist')?.addEventListener('change', e => {
+        const sel = e.target.closest('.exec-reason-col-filter');
+        if (!sel) return;
+        e.stopPropagation();
+        applyExecReasonFilter(sel.value, true);
+      });
+      document.getElementById('theadAttacklist')?.addEventListener('mousedown', e => {
+        if (e.target.closest('.exec-reason-col-filter')) e.stopPropagation();
+      });
+      document.getElementById('execResultCount')?.addEventListener('click', e => {
+        if (e.target.closest('#btnResetExecReason')) applyExecReasonFilter('ALL', false);
       });
       document.getElementById('typeFilterPills').addEventListener('click', e => {
         const btn = e.target.closest('.type-pill');
@@ -5509,6 +5674,14 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           saveState();
           mirrorToJumpSheet('upsertUnit', unit);
           renderFunnel();
+          {
+            const scroller = document.querySelector('#viewExecution .table-scroll');
+            const prevLeft = scroller ? scroller.scrollLeft : 0;
+            const prevY = window.scrollY;
+            renderExecution();
+            if (scroller) scroller.scrollLeft = prevLeft;
+            window.scrollTo(window.scrollX, prevY);
+          }
           showToast(`Reason Not CAI diperbarui (${unit.customer}).`, 'info');
           return;
         }
@@ -6207,21 +6380,48 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         });
 
         // 2. Auto-Lookup from UNIT MASUK (BULAN INI)
+        // Show HANYA diisi jika unit memiliki Booking agar Show selalu <= Booking (standar funnel JUMP Purwokerto)
         state.dmsUnitMasuk.forEach(u => {
           const v = String(u.vin || '').trim().toUpperCase();
           const target = v ? attackByVin.get(v) : null;
           if (!target) return;
-          target.showDate = target.showDate || new Date().toLocaleDateString('id-ID');
-          if (u.noWo) target.noWo = String(u.noWo);
+          if (hasCellVal(target.bookDate)) {
+            if (!hasCellVal(target.showDate)) {
+              target.showDate = u.tglSvc || u.tglWo || new Date().toLocaleDateString('id-ID');
+              updatedShow++;
+            }
+          } else if (hasCellVal(target.showDate)) {
+            target.showDate = '';
+          }
+          if (hasCellVal(u.noWo)) target.noWo = String(u.noWo);
           if (target.status !== 'CAI (No WO)') {
             target.status = 'CAI (No WO)';
             updatedCai++;
           }
         });
 
-        const touchedUnits = periodAttack.filter(u => (STATUS_RANK[u.status] || 0) >= 5);
+        // Bersihkan tanggal Show pada unit tanpa Booking di state lokal
+        const cleanedStray = [];
+        periodAttack.forEach(u => {
+          if (!hasCellVal(u.bookDate) && hasCellVal(u.showDate)) {
+            u.showDate = '';
+            if (u.status === 'Show') {
+              if (hasCellVal(u.noWo)) u.status = 'CAI (No WO)';
+              else if (hasCellVal(u.contDate)) u.status = 'Contacted';
+              else if (hasCellVal(u.connDate)) u.status = 'Connected';
+              else if (hasCellVal(u.callDate)) u.status = 'Call';
+              else if (hasCellVal(u.waDate)) u.status = 'WA Blast';
+              else u.status = 'Pending';
+            }
+            cleanedStray.push(u);
+          }
+        });
+
+        const touchedSet = new Set(periodAttack.filter(u => (STATUS_RANK[u.status] || 0) >= 5));
+        cleanedStray.forEach(u => touchedSet.add(u));
+        const touchedUnits = Array.from(touchedSet);
         if (touchedUnits.length > 0) {
-          mirrorToJumpSheet('batchUpload', touchedUnits.slice(0, 200));
+          mirrorToJumpSheet('batchUpload', touchedUnits.slice(0, 300));
         }
         saveState();
         renderAll();
@@ -7932,12 +8132,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 <td class="py-2 px-2 font-mono text-slate-600 whitespace-nowrap">${escHtml(formatDisplayDate(u.decDate, '-'))}</td>
                 <td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${getTcarePrioBadge(getTcarePrio(u))}">${escHtml(getTcarePrioLabel(getTcarePrio(u)))}</span></td>
                 <td class="py-2 px-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded font-semibold text-[10px] ${getTcareDueBadge(getTcareDueStatus(u))}">${escHtml(getTcareDueStatus(u))}</span></td>
-                <td class="py-2 px-2 text-right whitespace-nowrap">
-                  <button type="button" data-gap-wa="${escHtml(u.id)}" class="btn-gap-wa px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 font-bold text-[10px]">WA</button>
-                </td>
               </tr>
             `).join('')
-          : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Tidak ada unit aktif ${stageCode} yang belum CAI pada periode ini.</td></tr>`;
+          : `<tr><td colspan="6" class="py-6 text-center text-slate-500">Tidak ada unit aktif ${stageCode} yang belum CAI pada periode ini.</td></tr>`;
       }
 
       document.getElementById('tcarePmRateGrid').addEventListener('click', e => {
@@ -7971,7 +8168,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             throw new Error('Code.gs versi terbaru belum di-deploy (Deploy → Manage deployments → New version).');
           }
           if (!json.rows.length) {
-            showToast('Tidak ditemukan baris dengan Dealer Penjual: Nasmoco Purwokerto di sheet Raw.', 'info');
+            showToast(`Tidak ditemukan baris Dealer Penjual: Nasmoco Purwokerto di sheet ${json.sourceSheet || 'Raw'}.`, 'info');
             return;
           }
           const todayTag = getTodayIsoLocal ? getTodayIsoLocal() : new Date().toISOString().slice(0, 10);
@@ -8275,7 +8472,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           if (!json || !json.annual || !json.annual.total) {
             throw new Error('Code.gs versi terbaru belum di-deploy. Di Apps Script klik Deploy → Manage deployments → Edit → New version → Deploy.');
           }
-          _tcareBreakdownCache.set(progParam, json);
+          if ((json.totalPurwokerto || 0) > 0) _tcareBreakdownCache.set(progParam, json);
           _brkActiveData = json;
           if (meta) meta.textContent = `Sheet ${json.sourceSheet || 'Raw'} • Nasmoco Purwokerto (${(json.totalPurwokerto || 0).toLocaleString('id-ID')} unit) • ${json.cutoffLabel || ''} • Update ${json.generatedAt || '-'}`;
           if (loadBox) loadBox.classList.add('hidden');
@@ -8364,6 +8561,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       document.getElementById('theadAttacklist').addEventListener('click', e => {
+        if (e.target.closest('.exec-reason-col-filter')) { e.stopPropagation(); return; }
         const th = e.target.closest('.sortable-th');
         if (!th) return;
         const key = th.dataset.sortKey;
@@ -8650,7 +8848,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const msg = `Halo Bapak/Ibu ${unit.customer},\n\nKami dari tim *Toyota Mobile Service (TMS) Nasmoco Purwokerto*. Mengetahui kesibukan Bapak/Ibu yang belum sempat datang ke bengkel, kami siap mengirimkan armada *TMS (Servis di Rumah / Kantor)* untuk kendaraan *${unit.model}* (${unit.vin}) tanpa antre dan dengan standar resmi Toyota.\n\nApakah berkenan kami jadwalkan kunjungan TMS minggu ini? Mohon info alamat & waktu yang paling nyaman. Terima kasih.`;
         document.getElementById('waTargetMeta').textContent = `TMS Offer • ${unit.customer} (${unit.phone || '-'})`;
         document.getElementById('waMessageText').value = msg;
-        document.getElementById('btnWaOpenLink').href = `https://wa.me/${formatPhoneWa(unit.phone)}?text=${encodeURIComponent(msg)}`;
+        const _waNum = formatPhoneWa(unit.phone);
+        const _waLink = document.getElementById('btnWaOpenLink');
+        if (_waLink) {
+          _waLink.href = _waNum ? `https://wa.me/${_waNum}?text=${encodeURIComponent(msg)}` : '#';
+          _waLink.classList.toggle('hidden', !_waNum);
+        }
         document.getElementById('modalWa').classList.remove('hidden');
       });
 
@@ -9180,7 +9383,12 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         }
         document.getElementById('waTargetMeta').textContent = `Kabeng Action (${mode.toUpperCase()}) • ${unit.customer} (${unit.phone || '-'})`;
         document.getElementById('waMessageText').value = msg;
-        document.getElementById('btnWaOpenLink').href = `https://wa.me/${formatPhoneWa(unit.phone)}?text=${encodeURIComponent(msg)}`;
+        const _waNum = formatPhoneWa(unit.phone);
+        const _waLink = document.getElementById('btnWaOpenLink');
+        if (_waLink) {
+          _waLink.href = _waNum ? `https://wa.me/${_waNum}?text=${encodeURIComponent(msg)}` : '#';
+          _waLink.classList.toggle('hidden', !_waNum);
+        }
         document.getElementById('modalWa').classList.remove('hidden');
       });
 
@@ -9546,7 +9754,6 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
                 <div class="mt-0.5 text-[10px] text-slate-600">Next: <strong class="text-slate-900">${escHtml(n.nextService || '-')}</strong> &bull; Exp: <strong>${escHtml(n.expiredDate || '-')}</strong> <span class="${(n.daysLeft || 999) <= 90 ? 'text-red-600 font-bold' : 'text-emerald-700 font-semibold'}">${escHtml(sisaBln)}</span></div>
                 <div class="mt-2 flex items-center gap-1.5">
                   <a href="${n.gmapsUrl}" target="_blank" class="flex-1 text-center py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] transition">Rute Maps</a>
-                  <a href="${waHref}" target="_blank" class="flex-1 text-center py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] transition">WA Jemput Bola</a>
                 </div>
               </div>
             `;
@@ -9708,7 +9915,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       }
 
       function enhanceTableWithSortAndFilter(table) {
-        if (!table || table.id === 'tcarePmRateGrid') return; // skip 2-row merged summary matrix
+        if (!table || table.id === 'tcarePmRateGrid' || (table.closest && table.closest('#modalTcareBreakdown'))) return; // skip summary matrix & modal breakdown tables
         const thead = table.tHead;
         const tbody = table.tBodies && table.tBodies[0];
         if (!thead || !tbody) return;
@@ -9729,7 +9936,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         // 1. Wire Sort on every column header (skip "Aksi")
         ths.forEach((th, colIdx) => {
           const txt = (th.innerText || '').trim().toLowerCase();
-          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa') return;
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || th.querySelector('select.exec-reason-col-filter')) return;
           if (!th.dataset.univSortBound) {
             th.dataset.univSortBound = '1';
             th.classList.add('univ-sortable');
@@ -9752,7 +9959,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         ths.forEach((th, colIdx) => {
           const fth = document.createElement('th');
           const txt = (th.innerText || '').replace(/[⇅▲▼]/g, '').trim().toLowerCase();
-          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || txt === '') {
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || txt === '' || th.querySelector('select.exec-reason-col-filter')) {
             fth.innerHTML = '';
           } else {
             const inp = document.createElement('input');
