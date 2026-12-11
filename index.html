@@ -1076,7 +1076,7 @@
               <button id="btnOpenGapModalDirect" type="button" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 font-bold text-[11px] transition">
                 Analisa Gap Defisit &rarr;
               </button>
-              <button id="btnDownloadAllTcareRaw" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 font-bold text-[11px] transition inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap" title="Download seluruh data T-CARE dari sheet Raw (filter Dealer Penjual: Nasmoco Purwokerto)">
+              <button id="btnDownloadAllTcareRaw" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 font-bold text-[11px] transition inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap" title="Download instan seluruh 42 kolom data T-CARE Nasmoco Purwokerto dari snapshot bulanan Sheet Raw">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
                 <span id="lblDownloadTcareRaw">Download All Data T-CARE</span>
               </button>
@@ -2164,9 +2164,9 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button id="btnRefreshBreakdown" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold inline-flex items-center gap-1 transition">
+          <button id="btnRefreshBreakdown" type="button" title="Tarik ulang snapshot terbaru dari Sheet Raw CFAM (cukup diklik saat update bulanan)" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold inline-flex items-center gap-1 transition">
             <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-            <span>Refresh Live</span>
+            <span>Update Bulanan</span>
           </button>
           <button id="btnExportBreakdownXlsx" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-bold inline-flex items-center gap-1 transition">
             <i data-lucide="file-spreadsheet" class="w-3 h-3"></i>
@@ -2736,6 +2736,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           execPriority: 'ALL',
           execStatus: 'ALL',
           execReason: 'ALL',
+          execStageFilters: { wa: 'ALL', call: 'ALL', conn: 'ALL', cont: 'ALL', book: 'ALL', show: 'ALL', cai: 'ALL' },
           execPage: 1,
           execSortKey: '',
           execSortDir: 'asc',
@@ -3015,6 +3016,73 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const isSheetRow = idStr.startsWith('hist_') || idStr.startsWith('live_');
         if (isSheetRow) return !hasCellVal(u.noWo);
         return u.status !== 'CAI (No WO)' && !hasCellVal(u.noWo);
+      }
+
+      const EXEC_STAGE_DEFS = [
+        { key: 'wa',   label: 'WA Blast',    activeYesCls: 'border-blue-600 bg-blue-100 text-blue-900 font-bold' },
+        { key: 'call', label: 'Call',        activeYesCls: 'border-blue-600 bg-blue-100 text-blue-900 font-bold' },
+        { key: 'conn', label: 'Connected',   activeYesCls: 'border-blue-600 bg-blue-100 text-blue-900 font-bold' },
+        { key: 'cont', label: 'Contacted',   activeYesCls: 'border-blue-600 bg-blue-100 text-blue-900 font-bold' },
+        { key: 'book', label: 'Booking',     activeYesCls: 'border-amber-600 bg-amber-100 text-amber-900 font-bold' },
+        { key: 'show', label: 'Show',        activeYesCls: 'border-orange-600 bg-orange-100 text-orange-900 font-bold' },
+        { key: 'cai',  label: 'CAI (No WO)', activeYesCls: 'border-emerald-600 bg-emerald-100 text-emerald-900 font-bold' }
+      ];
+
+      function getExecStageFilters() {
+        if (!state.execStageFilters || typeof state.execStageFilters !== 'object') {
+          state.execStageFilters = { wa: 'ALL', call: 'ALL', conn: 'ALL', cont: 'ALL', book: 'ALL', show: 'ALL', cai: 'ALL' };
+        }
+        return state.execStageFilters;
+      }
+
+      function getUnitStageFlags(u) {
+        const rk = STATUS_RANK[u && u.status] || 0;
+        const idStr = String((u && u.id) || '');
+        const isHist = idStr.startsWith('hist_');
+        const isLive = idStr.startsWith('live_');
+        if (isHist || isLive) {
+          const wa = hasCellVal(u.waDate);
+          const cont = hasCellVal(u.contDate);
+          const conn = hasCellVal(u.connDate) || cont;
+          const call = hasCellVal(u.callDate) || conn;
+          const book = hasCellVal(u.bookDate);
+          const cai = hasCellVal(u.noWo);
+          const show = isHist ? (book && hasCellVal(u.showDate)) : (book && (hasCellVal(u.showDate) || cai));
+          return { wa, call, conn, cont, book, show, cai };
+        }
+        const wa = hasCellVal(u && u.waDate) || rk >= 1;
+        const cont = hasCellVal(u && u.contDate) || rk >= 4;
+        const conn = hasCellVal(u && u.connDate) || rk >= 3 || cont;
+        const call = hasCellVal(u && u.callDate) || rk >= 2 || conn;
+        const book = hasCellVal(u && u.bookDate) || rk === 5 || rk === 6;
+        const cai = hasCellVal(u && u.noWo) || rk >= 7;
+        const show = book && (hasCellVal(u && u.showDate) || rk >= 6 || cai);
+        return { wa, call, conn, cont, book, show, cai };
+      }
+
+      function matchesExecStageFilters(item, stageFilters, omitKey) {
+        if (!stageFilters) return true;
+        let flags = null;
+        for (let i = 0; i < EXEC_STAGE_DEFS.length; i++) {
+          const k = EXEC_STAGE_DEFS[i].key;
+          if (k === omitKey) continue;
+          const fv = stageFilters[k];
+          if (!fv || fv === 'ALL') continue;
+          if (!flags) flags = getUnitStageFlags(item);
+          if (fv === 'YES' && !flags[k]) return false;
+          if (fv === 'NO' && flags[k]) return false;
+        }
+        return true;
+      }
+
+      function buildExecStageSelectHtml(def, yesCount, noCount, activeVal) {
+        const val = (activeVal === 'YES' || activeVal === 'NO') ? activeVal : 'ALL';
+        const toneCls = val === 'YES'
+          ? def.activeYesCls
+          : val === 'NO'
+            ? 'border-red-500 bg-red-50 text-red-800 font-bold'
+            : 'border-slate-300/90 bg-white text-slate-700 font-medium';
+        return `<div class="mt-1"><select data-stage-col="${def.key}" aria-label="Filter ${def.label}" title="Filter unit yang sudah / belum ${def.label}" class="exec-stage-col-filter w-[86px] text-[9.5px] normal-case rounded border px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer ${toneCls}"><option value="ALL"${val === 'ALL' ? ' selected' : ''}>Semua</option><option value="YES"${val === 'YES' ? ' selected' : ''}>Sudah (${yesCount.toLocaleString('id-ID')})</option><option value="NO"${val === 'NO' ? ' selected' : ''}>Belum (${noCount.toLocaleString('id-ID')})</option></select></div>`;
       }
 
       // Terapkan ulang seluruh progress tersimpan (Cloud + Lokal) agar tidak pernah hilang saat refresh/sync
@@ -3735,12 +3803,15 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         document.getElementById('monWalkInActual').textContent = m.walkInActual.toLocaleString('id-ID');
         document.getElementById('monWalkInPct').textContent = `${safePct(m.walkInActual, m.actualCpus)}% kontribusi ke CPUS`;
 
-        document.getElementById('monGapCpus').textContent = m.gapCpusFull.toLocaleString('id-ID');
-        document.getElementById('monIdealPace').textContent = `${m.idealPace.toFixed(1)}/hr`;
-        document.getElementById('monActualPace').textContent = `${m.actualPace.toFixed(1)}/hr`;
+        const rIdealPace = Math.round(m.idealPace);
+        const rActualPace = Math.round(m.actualPace);
+        const rGapPace = rActualPace - rIdealPace;
+        document.getElementById('monGapCpus').textContent = Math.round(m.gapCpusFull).toLocaleString('id-ID');
+        document.getElementById('monIdealPace').textContent = `${rIdealPace.toLocaleString('id-ID')}/hr`;
+        document.getElementById('monActualPace').textContent = `${rActualPace.toLocaleString('id-ID')}/hr`;
         const gapPaceEl = document.getElementById('monGapPace');
-        gapPaceEl.textContent = `${m.gapPace >= 0 ? '+' : ''}${m.gapPace.toFixed(1)}/hr`;
-        gapPaceEl.className = m.gapPace >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
+        gapPaceEl.textContent = `${rGapPace >= 0 ? '+' : ''}${rGapPace.toLocaleString('id-ID')}/hr`;
+        gapPaceEl.className = rGapPace >= 0 ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold';
 
         document.getElementById('badgePendingCount').textContent = m.totalAttacklist.toLocaleString('id-ID');
 
@@ -4431,17 +4502,18 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         `;
       }
 
-      function getJobSheetHeaders(activeType, reasonOptsHtml, activeReason) {
+      function getJobSheetHeaders(activeType, reasonOptsHtml, activeReason, stageSelectMap) {
+        const stMap = stageSelectMap || {};
         const isReasonFiltered = Boolean(activeReason && activeReason !== 'ALL');
         const reasonSelectHtml = `<select id="execReasonColFilter" aria-label="Filter Reason Not CAI (Belum Datang)" title="Filter pelanggan yang belum datang (belum CAI) berdasarkan Reason Not CAI" class="exec-reason-col-filter mt-1 w-[142px] text-[10px] normal-case rounded border px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-red-500 cursor-pointer ${isReasonFiltered ? 'border-red-500 bg-red-50 text-red-800 font-bold' : 'border-slate-300 bg-white text-slate-700 font-medium'}">${reasonOptsHtml || '<option value="ALL">Semua Reason</option>'}</select>`;
         const funnelCols = `
-          <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">WA Blast<br/><button type="button" class="btn-open-wa-bulk mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-[9px] font-bold normal-case shadow-xs transition" title="Isi / Copy-Paste tanggal WA Blast serentak (mendukung Ctrl+C, Ctrl+V, Ctrl+D di sel)">&#128203; Isi Serentak</button></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-          <th class="py-2.5 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+          <th class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">WA Blast<br/><button type="button" class="btn-open-wa-bulk mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-[9px] font-bold normal-case shadow-xs transition" title="Isi / Copy-Paste tanggal WA Blast serentak (mendukung Ctrl+C, Ctrl+V, Ctrl+D di sel)">&#128203; Isi Serentak</button>${stMap.wa || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.call || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.conn || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.cont || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.book || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.show || ''}</th>
+          <th class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.cai || ''}</th>
           <th class="py-2 px-2 font-semibold whitespace-nowrap"><div>Reason Not CAI</div>${reasonSelectHtml}</th>
           <th class="py-2.5 px-2 font-semibold whitespace-nowrap">Note</th>
           <th class="py-2.5 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
@@ -4467,13 +4539,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             <th rowspan="2" data-sort-key="mra" class="sortable-th py-2 px-2 font-semibold whitespace-nowrap">PIC <span class="sort-ind text-[9px] ml-0.5 opacity-60">⇅</span></th>
             <th rowspan="2" data-sort-key="tcarePrio" class="sortable-th py-2 px-2 font-semibold whitespace-nowrap bg-emerald-50/80 text-emerald-900">Prio T-CARE <span class="sort-ind text-[9px] ml-0.5 opacity-60">⇅</span></th>
             <th rowspan="2" data-sort-key="dueStatus" class="sortable-th py-2 px-2 font-semibold whitespace-nowrap bg-red-50/70 text-red-900">Jatuh Tempo <span class="sort-ind text-[9px] ml-0.5 opacity-60">⇅</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">WA Blast<br/><button type="button" class="btn-open-wa-bulk mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-[9px] font-bold normal-case shadow-xs transition" title="Isi / Copy-Paste tanggal WA Blast serentak (mendukung Ctrl+C, Ctrl+V, Ctrl+D di sel)">&#128203; Isi Serentak</button></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
-            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span></th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">WA Blast<br/><button type="button" class="btn-open-wa-bulk mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 text-[9px] font-bold normal-case shadow-xs transition" title="Isi / Copy-Paste tanggal WA Blast serentak (mendukung Ctrl+C, Ctrl+V, Ctrl+D di sel)">&#128203; Isi Serentak</button>${stMap.wa || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Call<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.call || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Connected<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.conn || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">Contacted<br/><span class="text-[9px] font-normal">(Tanggal)</span>${stMap.cont || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Booking<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.book || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-amber-50/80 text-amber-900 whitespace-nowrap">Show<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.show || ''}</th>
+            <th rowspan="2" class="py-2 px-2 font-semibold text-center bg-emerald-50/80 text-emerald-900 whitespace-nowrap">CAI (No WO)<br/><span class="text-[9px] font-normal">(Auto DMS)</span>${stMap.cai || ''}</th>
             <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap"><div>Reason Not CAI</div>${reasonSelectHtml}</th>
             <th rowspan="2" class="py-2 px-2 font-semibold whitespace-nowrap">Note</th>
             <th rowspan="2" class="py-2 px-3 font-semibold text-right whitespace-nowrap">Aksi</th>
@@ -5072,23 +5144,41 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           return true;
         });
 
-        const topReasonSel = document.getElementById('execReasonFilter');
-        if (topReasonSel) {
-          topReasonSel.innerHTML = buildExecReasonFilterOptions(baseFiltered, activeReason, false);
-          topReasonSel.className = activeReason !== 'ALL'
-            ? 'text-xs sm:text-sm rounded-lg border border-red-400 bg-red-50 px-3 py-2 text-red-800 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]'
-            : 'text-xs sm:text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]';
-        }
-        const colReasonOptsHtml = buildExecReasonFilterOptions(baseFiltered, activeReason, true);
-
-        const filtered = activeReason === 'ALL' ? baseFiltered.slice() : baseFiltered.filter(item => {
+        const stageFilters = getExecStageFilters();
+        const matchesReasonFilter = item => {
+          if (activeReason === 'ALL') return true;
           if (!isUnitNotCai(item)) return false;
           const r = normalizeReasonLabel(item.reason);
           if (activeReason === '__NOT_CAI__') return true;
           if (activeReason === '__HAS_REASON__') return r !== '';
           if (activeReason === '__EMPTY__') return r === '';
           return r.toLowerCase() === normalizeReasonLabel(activeReason).toLowerCase();
+        };
+
+        const stageOnlyFiltered = baseFiltered.filter(item => matchesExecStageFilters(item, stageFilters, null));
+        const topReasonSel = document.getElementById('execReasonFilter');
+        if (topReasonSel) {
+          topReasonSel.innerHTML = buildExecReasonFilterOptions(stageOnlyFiltered, activeReason, false);
+          topReasonSel.className = activeReason !== 'ALL'
+            ? 'text-xs sm:text-sm rounded-lg border border-red-400 bg-red-50 px-3 py-2 text-red-800 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]'
+            : 'text-xs sm:text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500 max-w-[230px]';
+        }
+        const colReasonOptsHtml = buildExecReasonFilterOptions(stageOnlyFiltered, activeReason, true);
+
+        const reasonOnlyFiltered = activeReason === 'ALL' ? baseFiltered : baseFiltered.filter(matchesReasonFilter);
+        const stageSelectMap = {};
+        EXEC_STAGE_DEFS.forEach(def => {
+          let yesCnt = 0, noCnt = 0;
+          for (let i = 0; i < reasonOnlyFiltered.length; i++) {
+            const it = reasonOnlyFiltered[i];
+            if (!matchesExecStageFilters(it, stageFilters, def.key)) continue;
+            if (getUnitStageFlags(it)[def.key]) yesCnt++;
+            else noCnt++;
+          }
+          stageSelectMap[def.key] = buildExecStageSelectHtml(def, yesCnt, noCnt, stageFilters[def.key]);
         });
+
+        const filtered = reasonOnlyFiltered.filter(item => matchesExecStageFilters(item, stageFilters, null));
 
         if (state.execSortKey) {
           const k = state.execSortKey;
@@ -5128,15 +5218,27 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const resCountEl = document.getElementById('execResultCount');
         if (resCountEl) {
           const baseTxt = `Menampilkan ${filtered.length.toLocaleString('id-ID')} dari ${sheetItems.length.toLocaleString('id-ID')} unit`;
+          const chips = [];
+          EXEC_STAGE_DEFS.forEach(def => {
+            const fv = stageFilters[def.key];
+            if (fv === 'YES' || fv === 'NO') {
+              const cls = fv === 'YES'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-amber-50 text-amber-800 border-amber-200';
+              chips.push(`<span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${cls} border text-[10px] font-bold">${escHtml(def.label)}: ${fv === 'YES' ? 'Sudah' : 'Belum'} <button type="button" data-clear-stage="${def.key}" class="btn-clear-exec-stage hover:opacity-70 ml-0.5" title="Hapus filter ${escHtml(def.label)}">&times;</button></span>`);
+            }
+          });
           if (activeReason !== 'ALL') {
             const rLabel = activeReason === '__NOT_CAI__' ? 'Semua Belum CAI'
               : activeReason === '__HAS_REASON__' ? 'Ada Reason (Belum CAI)'
               : activeReason === '__EMPTY__' ? 'Kosong / - (Belum CAI)'
               : `${activeReason} (Belum CAI)`;
-            resCountEl.innerHTML = `${baseTxt} <span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">Reason: ${escHtml(rLabel)} <button type="button" id="btnResetExecReason" class="hover:text-red-900 ml-0.5" title="Reset filter Reason">&times;</button></span>`;
-          } else {
-            resCountEl.textContent = baseTxt;
+            chips.push(`<span class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">Reason: ${escHtml(rLabel)} <button type="button" id="btnResetExecReason" class="hover:text-red-900 ml-0.5" title="Reset filter Reason">&times;</button></span>`);
           }
+          if (chips.length >= 2) {
+            chips.push(`<button type="button" id="btnResetAllColFilters" class="ml-1 text-[10px] font-bold text-slate-600 hover:text-red-700 underline">Reset Semua</button>`);
+          }
+          resCountEl.innerHTML = chips.length ? `${baseTxt} ${chips.join('')}` : baseTxt;
         }
         document.getElementById('pageInfoText').textContent = `Halaman ${state.execPage} dari ${totalPages} (${filtered.length.toLocaleString('id-ID')} unit)`;
         document.getElementById('btnPagePrev').disabled = state.execPage <= 1;
@@ -5149,7 +5251,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
             : 'type-pill flex items-center gap-1.5 px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 border-transparent text-slate-600 hover:bg-slate-50 rounded-t-lg transition';
         });
 
-        document.getElementById('theadAttacklist').innerHTML = getJobSheetHeaders(state.execType, colReasonOptsHtml, activeReason);
+        document.getElementById('theadAttacklist').innerHTML = getJobSheetHeaders(state.execType, colReasonOptsHtml, activeReason, stageSelectMap);
 
         const tbody = document.getElementById('tbodyAttacklist');
         if (pageSlice.length === 0) {
@@ -5635,6 +5737,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         state.execSearch = '';
         state.execPriority = 'ALL';
         state.execStatus = 'ALL';
+        state.execReason = 'ALL';
+        state.execStageFilters = { wa: 'ALL', call: 'ALL', conn: 'ALL', cont: 'ALL', book: 'ALL', show: 'ALL', cai: 'ALL' };
         state.execPage = 1;
         document.getElementById('execSearch').value = '';
         document.getElementById('execPriorityFilter').value = 'ALL';
@@ -5682,17 +5786,47 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       document.getElementById('execReasonFilter')?.addEventListener('change', e => {
         applyExecReasonFilter(e.target.value, false);
       });
+      function applyExecStageFilter(stageKey, val, preserveScroll) {
+        const scroller = preserveScroll ? document.querySelector('#viewExecution .table-scroll') : null;
+        const prevLeft = scroller ? scroller.scrollLeft : 0;
+        const sf = getExecStageFilters();
+        if (stageKey === '__ALL__') {
+          EXEC_STAGE_DEFS.forEach(d => { sf[d.key] = 'ALL'; });
+          state.execReason = 'ALL';
+        } else {
+          sf[stageKey] = (val === 'YES' || val === 'NO') ? val : 'ALL';
+        }
+        state.execPage = 1;
+        renderExecution();
+        if (preserveScroll && scroller) {
+          scroller.scrollLeft = prevLeft;
+          requestAnimationFrame(() => { scroller.scrollLeft = prevLeft; });
+        }
+        setTimeout(() => {
+          enhanceAllTablesWithSortAndFilter();
+          if (preserveScroll && scroller) scroller.scrollLeft = prevLeft;
+        }, 40);
+      }
       document.getElementById('theadAttacklist')?.addEventListener('change', e => {
+        const stSel = e.target.closest('.exec-stage-col-filter');
+        if (stSel) {
+          e.stopPropagation();
+          applyExecStageFilter(stSel.dataset.stageCol, stSel.value, true);
+          return;
+        }
         const sel = e.target.closest('.exec-reason-col-filter');
         if (!sel) return;
         e.stopPropagation();
         applyExecReasonFilter(sel.value, true);
       });
       document.getElementById('theadAttacklist')?.addEventListener('mousedown', e => {
-        if (e.target.closest('.exec-reason-col-filter')) e.stopPropagation();
+        if (e.target.closest('.exec-reason-col-filter, .exec-stage-col-filter')) e.stopPropagation();
       });
       document.getElementById('execResultCount')?.addEventListener('click', e => {
-        if (e.target.closest('#btnResetExecReason')) applyExecReasonFilter('ALL', false);
+        if (e.target.closest('#btnResetAllColFilters')) { applyExecStageFilter('__ALL__', 'ALL', true); return; }
+        const stBtn = e.target.closest('.btn-clear-exec-stage');
+        if (stBtn) { applyExecStageFilter(stBtn.dataset.clearStage, 'ALL', true); return; }
+        if (e.target.closest('#btnResetExecReason')) applyExecReasonFilter('ALL', true);
       });
       document.getElementById('typeFilterPills').addEventListener('click', e => {
         const btn = e.target.closest('.type-pill');
@@ -7370,7 +7504,194 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       // ULTRA-FAST CFAM CSV ENGINE (2-3 DETIK! BYPASS APPS SCRIPT 69K-ROW BOTTLENECK)
       // =========================================================================
       const CFAM_PUB_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS6iziGeWr2ef85wU5zfWC75uIc_A3BXajUwEkVKANhZaqGZLNdC4wd_VuV2B90NP7rqhqgyG_Y9U-j/pub?gid=1631183000&single=true&output=csv';
-      let cfamPurwokertoCache = []; // ~3,400 Purwokerto rows parsed once -> 0ms filter & 0ms geofence!
+      const CFAM_FULL_IDB_KEY = 'cfam_pwt_full_v3';
+      const CFAM_SNAPSHOT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // Snapshot bulanan disimpan 30 hari di browser
+      let cfamPurwokertoCache = []; // ~3,400 Purwokerto rows parsed once -> 0ms filter, 0ms breakdown & 0ms geofence!
+      let cfamRawExportCache = { headers: [], rows: [], savedAt: 0, savedAtLabel: '' };
+      let _cfamLoadPromise = null;
+
+      function fmtCfamStampId(ts) {
+        const d = ts ? new Date(ts) : new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function hasEnrichedCfamBreakdownData() {
+        return Array.isArray(cfamPurwokertoCache)
+          && cfamPurwokertoCache.length > 0
+          && typeof cfamPurwokertoCache[0].sCat === 'string'
+          && Array.isArray(cfamPurwokertoCache[0].sDlr);
+      }
+
+      function classifyToyotaModelClient(rawModel) {
+        const m = String(rawModel || '').toUpperCase().replace(/\s+/g, ' ').trim();
+        if (!m || m === '-') return { modelFamily: 'LAINNYA', segment: 'Lainnya' };
+        const rules = [
+          ['ZENIX', 'INNOVA ZENIX', 'Medium MPV'],
+          ['INNOVA', 'INNOVA REBORN', 'Medium MPV'],
+          ['VELOZ', 'VELOZ', 'Low MPV'],
+          ['AVANZA', 'AVANZA', 'Low MPV'],
+          ['SIENTA', 'SIENTA', 'Low MPV'],
+          ['CALYA', 'CALYA', 'LCGC'],
+          ['AGYA', 'AGYA', 'LCGC'],
+          ['YARIS CROSS', 'YARIS CROSS', 'Low SUV'],
+          ['RAIZE', 'RAIZE', 'Low SUV'],
+          ['RUSH', 'RUSH', 'Low SUV'],
+          ['COROLLA CROSS', 'COROLLA CROSS', 'Medium SUV'],
+          ['C-HR', 'C-HR', 'Medium SUV'],
+          ['CHR', 'C-HR', 'Medium SUV'],
+          ['RAV4', 'RAV4', 'Medium SUV'],
+          ['FORTUNER', 'FORTUNER', 'High SUV'],
+          ['LAND CRUISER', 'LAND CRUISER', 'Luxury / EV / GR'],
+          ['GR YARIS', 'GR YARIS', 'Luxury / EV / GR'],
+          ['GR COROLLA', 'GR COROLLA', 'Luxury / EV / GR'],
+          ['GR 86', 'GR 86', 'Luxury / EV / GR'],
+          ['GR86', 'GR 86', 'Luxury / EV / GR'],
+          ['FT86', 'GR 86', 'Luxury / EV / GR'],
+          ['SUPRA', 'GR SUPRA', 'Luxury / EV / GR'],
+          ['BZ4X', 'bZ4X', 'Luxury / EV / GR'],
+          ['ALPHARD', 'ALPHARD', 'Luxury / EV / GR'],
+          ['VELLFIRE', 'VELLFIRE', 'Luxury / EV / GR'],
+          ['VOXY', 'VOXY', 'Medium MPV'],
+          ['YARIS', 'YARIS', 'Hatchback / Sedan'],
+          ['VIOS', 'VIOS', 'Hatchback / Sedan'],
+          ['COROLLA', 'COROLLA ALTIS', 'Hatchback / Sedan'],
+          ['ALTIS', 'COROLLA ALTIS', 'Hatchback / Sedan'],
+          ['CAMRY', 'CAMRY', 'Hatchback / Sedan'],
+          ['RANGGA', 'HILUX RANGGA', 'Commercial'],
+          ['HILUX', 'HILUX', 'Commercial'],
+          ['HIACE', 'HIACE', 'Commercial'],
+          ['HI ACE', 'HIACE', 'Commercial'],
+          ['DYNA', 'DYNA', 'Commercial']
+        ];
+        for (let i = 0; i < rules.length; i++) {
+          if (m.indexOf(rules[i][0]) !== -1) return { modelFamily: rules[i][1], segment: rules[i][2] };
+        }
+        const tokens = m.split(' ').filter(Boolean);
+        return { modelFamily: tokens.slice(0, 2).join(' '), segment: 'Lainnya' };
+      }
+
+      function computeInstantTcareBreakdownFromCache(progParam) {
+        if (!hasEnrichedCfamBreakdownData()) return null;
+        const prog = String(progParam || 'ALL').trim().toUpperCase();
+        const allowed = (prog === 'ALL') ? null : new Set(prog.split(',').map(x => x.trim()).filter(Boolean));
+        const codes = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH'];
+        const stageNames = ['1st Service', '2nd Service', '3rd Service', '4th Service', '5th Service', '6th Service', '7th Service'];
+        const kmLabels = ['1.000 KM', '10.000 KM', '20.000 KM', '30.000 KM', '40.000 KM', '50.000 KM', '60.000 KM'];
+
+        const ym = (y, m1) => y * 12 + (m1 - 1);
+        const windowsNow = [
+          [ym(2025, 12), ym(2026, 10)],
+          [ym(2025, 7),  ym(2026, 5)],
+          [ym(2025, 1),  ym(2025, 11)],
+          [ym(2024, 7),  ym(2025, 5)],
+          [ym(2024, 1),  ym(2024, 11)],
+          [ym(2023, 7),  ym(2024, 5)],
+          [ym(2023, 1),  ym(2023, 11)]
+        ];
+        const ASBD_START = ym(2022, 7);
+        const CUT_NOW = ym(2026, 11);
+
+        const makeScope = () => ({
+          total: { pot: 0, act: 0, so: 0, sd: 0, od: 0, notYet: 0 },
+          stages: codes.map((c, i) => ({ code: c, stage: stageNames[i], km: kmLabels[i], pot: 0, act: 0, so: 0, sd: 0, od: 0, notYet: 0 })),
+          modelMap: {},
+          segmentMap: {},
+          custTypeMap: {},
+          sameDealerMap: {},
+          otherDealerMap: {}
+        });
+        const ann = makeScope();
+        const cum = makeScope();
+
+        const addBucket = (map, key, extra) => {
+          if (!map[key]) map[key] = Object.assign({ name: key, pot: 0, act: 0, so: 0, sd: 0, od: 0, notYet: 0 }, extra || {});
+          return map[key];
+        };
+        const recordEntry = (scope, sIdx, mInfo, custType, isAct, dlrCode, dlrName) => {
+          const targets = [
+            scope.total,
+            scope.stages[sIdx],
+            addBucket(scope.modelMap, mInfo.modelFamily, { segment: mInfo.segment }),
+            addBucket(scope.segmentMap, mInfo.segment),
+            addBucket(scope.custTypeMap, custType)
+          ];
+          for (let t = 0; t < targets.length; t++) {
+            targets[t].pot++;
+            if (isAct) {
+              targets[t].act++;
+              if (dlrCode === 's') targets[t].so++;
+              else if (dlrCode === 'd') targets[t].sd++;
+              else targets[t].od++;
+            } else {
+              targets[t].notYet++;
+            }
+          }
+          if (isAct && dlrName) {
+            if (dlrCode === 'd') scope.sameDealerMap[dlrName] = (scope.sameDealerMap[dlrName] || 0) + 1;
+            else if (dlrCode === 'o') scope.otherDealerMap[dlrName] = (scope.otherDealerMap[dlrName] || 0) + 1;
+          }
+        };
+
+        let totalPwtUnits = 0;
+        for (let i = 0; i < cfamPurwokertoCache.length; i++) {
+          const r = cfamPurwokertoCache[i];
+          if (allowed && allowed.size > 0 && !allowed.has(r.tcareType)) continue;
+          const decYM = r.decYM || 0;
+          if (!decYM) continue;
+          totalPwtUnits++;
+          const mInfo = classifyToyotaModelClient(r.model);
+          const custType = r.custType || 'Tidak Tercatat';
+          const mask = typeof r.sBlnMask === 'number' ? r.sBlnMask : (r.sDoneMask || 0);
+          const sCat = r.sCat || '-------';
+          const sDlr = r.sDlr || [];
+
+          for (let s = 0; s < 7; s++) {
+            const inCum = (decYM >= ASBD_START && decYM <= windowsNow[s][1]);
+            const inAnn = (decYM >= windowsNow[s][0] && decYM <= windowsNow[s][1]);
+            if (!inCum && !inAnn) continue;
+            const hasSvc = (mask & (1 << s)) !== 0;
+            const svcYM = (r.sYM && r.sYM[s]) ? r.sYM[s] : (hasSvc ? CUT_NOW : 0);
+            const isAct = hasSvc && svcYM <= CUT_NOW;
+            const dlrCode = isAct ? (sCat.charAt(s) || 'o') : '';
+            const dlrName = isAct ? (sDlr[s] || '') : '';
+            if (inAnn) recordEntry(ann, s, mInfo, custType, isAct, dlrCode, dlrName);
+            if (inCum) recordEntry(cum, s, mInfo, custType, isAct, dlrCode, dlrName);
+          }
+        }
+        if (totalPwtUnits === 0 && prog === 'ALL') return null;
+
+        const sortRanked = map => Object.keys(map).map(k => map[k]).sort((a, b) => {
+          const ra = a.pot > 0 ? a.act / a.pot : 0;
+          const rb = b.pot > 0 ? b.act / b.pot : 0;
+          if (Math.abs(rb - ra) > 0.0001) return rb - ra;
+          return b.pot - a.pot;
+        });
+        const topDealers = map => Object.keys(map).map(k => ({ name: k, qty: map[k] })).sort((a, b) => b.qty - a.qty).slice(0, 7);
+        const packScope = sc => ({
+          total: sc.total,
+          stages: sc.stages,
+          models: sortRanked(sc.modelMap),
+          segments: sortRanked(sc.segmentMap),
+          customerTypes: sortRanked(sc.custTypeMap),
+          topSameDealers: topDealers(sc.sameDealerMap),
+          topOtherDealers: topDealers(sc.otherDealerMap)
+        });
+
+        return {
+          status: 'ok',
+          branch: 'Nasmoco Purwokerto',
+          sourceSheet: 'Raw (Snapshot Bulanan)',
+          program: prog,
+          totalPurwokerto: totalPwtUnits,
+          targetPct: prog === 'T-CARE LITE' ? 81 : 91,
+          cutoffLabel: 'Closed-Month Nov 2026',
+          generatedAt: cfamRawExportCache.savedAtLabel || fmtCfamStampId(Date.now()),
+          fromSnapshot: true,
+          annual: packScope(ann),
+          cumulative: packScope(cum)
+        };
+      }
       let tmsGeoCustomers = [];
       let tmsGeoLoadedOnce = false;
       let tmsGeoByVin = new Map();
@@ -7619,101 +7940,158 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
       }
 
-      async function loadCfamCsvUltraFast() {
-        const badge = document.getElementById('tcareLiveSourceBadge');
-        try {
-          // 1. Check sessionStorage cache first -> 0.05s INSTANT on reload!
-          const cachedRaw = sessionStorage.getItem('jump_cfam_pwt_cache_v1');
-          if (cachedRaw) {
-            const parsed = JSON.parse(cachedRaw);
-            if (Array.isArray(parsed) && parsed.length > 100) {
-              cfamPurwokertoCache = parsed;
-              mergeCfamCacheIntoAttacklistAndGeo();
-              applyInstantCfamPmRate();
-              renderAll();
-              return true;
-            }
-          }
-        } catch (e) {}
-
-        if (badge) {
-          badge.textContent = 'Memuat Matrix CFAM (Purwokerto)...';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800';
+      async function loadCfamCsvUltraFast(forceRefresh) {
+        if (!forceRefresh && hasEnrichedCfamBreakdownData() && cfamRawExportCache.rows.length > 0) {
+          return true;
         }
+        if (!forceRefresh && _cfamLoadPromise) {
+          return _cfamLoadPromise;
+        }
+        const runner = (async () => {
+          const badge = document.getElementById('tcareLiveSourceBadge');
+          if (!forceRefresh) {
+            try {
+              const snap = await idbGet(CFAM_FULL_IDB_KEY);
+              const ageMs = Date.now() - (Number(snap && snap.savedAt) || 0);
+              if (snap && Array.isArray(snap.pwt) && snap.pwt.length > 100 && Array.isArray(snap.rawRows) && snap.rawRows.length > 100 && ageMs < CFAM_SNAPSHOT_TTL_MS) {
+                cfamPurwokertoCache = snap.pwt;
+                cfamRawExportCache = {
+                  headers: snap.headers || [],
+                  rows: snap.rawRows,
+                  savedAt: Number(snap.savedAt) || Date.now(),
+                  savedAtLabel: snap.savedAtLabel || fmtCfamStampId(snap.savedAt)
+                };
+                mergeCfamCacheIntoAttacklistAndGeo();
+                applyInstantCfamPmRate();
+                renderAll();
+                return true;
+              }
+            } catch (e) {}
+          }
 
-        const urls = [
-          CFAM_PUB_CSV_URL,
-          'https://corsproxy.io/?url=' + encodeURIComponent(CFAM_PUB_CSV_URL)
-        ];
+          if (badge) {
+            badge.textContent = forceRefresh ? 'Memperbarui Snapshot CFAM Bulanan...' : 'Menyiapkan Snapshot CFAM (Purwokerto)...';
+            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800';
+          }
 
-        for (const url of urls) {
-          try {
-            const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), 14000);
-            const res = await fetch(url, { cache: 'default', signal: ctrl.signal });
-            clearTimeout(tid);
-            if (!res.ok) continue;
-            const csvText = await res.text();
-            if (!csvText || csvText.includes('<!DOCTYPE html>') || csvText.length < 500) continue;
+          const targetUrl = forceRefresh ? `${CFAM_PUB_CSV_URL}&_cb=${Date.now()}` : CFAM_PUB_CSV_URL;
+          const urls = [
+            targetUrl,
+            'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)
+          ];
 
-            const rawLines = csvText.split(/\r?\n/);
-            const filteredCsv = [rawLines[0] || ''].concat(rawLines.slice(1).filter(l => l && l.toLowerCase().includes('purwokerto'))).join('\n');
-            const rows = parseCsvFastCfam(filteredCsv);
-            if (rows.length < 2) continue;
+          for (const url of urls) {
+            try {
+              const ctrl = new AbortController();
+              const tid = setTimeout(() => ctrl.abort(), 20000);
+              const res = await fetch(url, { cache: forceRefresh ? 'no-store' : 'default', signal: ctrl.signal });
+              clearTimeout(tid);
+              if (!res.ok) continue;
+              const csvText = await res.text();
+              if (!csvText || csvText.includes('<!DOCTYPE html>') || csvText.length < 500) continue;
 
-            const pwt = [];
-            for (let i = 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!String(r[12] || '').toLowerCase().includes('purwokerto')) continue;
-              const vin = String(r[0] || '').trim().toUpperCase();
-              const decDt = parseDecDate(r[11]);
-              if (!vin || !decDt) continue;
-              const decYM = decDt.getFullYear() * 12 + decDt.getMonth();
-              const decDate = `${decDt.getFullYear()}-${String(decDt.getMonth()+1).padStart(2,'0')}-${String(decDt.getDate()).padStart(2,'0')}`;
+              const rawLines = csvText.split(/\r?\n/);
+              const filteredCsv = [rawLines[0] || ''].concat(rawLines.slice(1).filter(l => l && l.toLowerCase().includes('purwokerto'))).join('\n');
+              const rows = parseCsvFastCfam(filteredCsv);
+              if (rows.length < 2) continue;
 
-              let sDoneMask = 0;
-              const sYM = [0,0,0,0,0,0,0];
-              for (let s = 0; s < 7; s++) {
-                const mVal = String(r[14 + s * 4] || '').trim();
-                const dVal = String(r[15 + s * 4] || '').trim();
-                const pVal = String(r[16 + s * 4] || '').trim().toLowerCase();
-                if (mVal && mVal !== '-' && mVal !== '0') sYM[s] = parseCfamYM(mVal);
-                const hasP = pVal && pVal !== '-' && pVal !== '0' && !pVal.includes('belum') && !pVal.includes('tidak') && pVal !== 'no';
-                if ((dVal && dVal !== '-' && dVal !== '0') || hasP || sYM[s] > 0) sDoneMask |= (1 << s);
+              const hdrRaw = (rows[0] || []).map(h => String(h || '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim());
+              let effectiveCols = Math.min(60, hdrRaw.length);
+              while (effectiveCols > 42 && !hdrRaw[effectiveCols - 1]) effectiveCols--;
+              const cleanHeaders = hdrRaw.slice(0, effectiveCols);
+
+              const pwt = [];
+              const rawRows = [];
+              for (let i = 1; i < rows.length; i++) {
+                const r = rows[i];
+                const dlrSeller = String(r[12] || '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+                if (!dlrSeller.includes('nasmoco purwokerto') && dlrSeller !== 'purwokerto') continue;
+
+                const cleanRow = new Array(effectiveCols);
+                for (let c = 0; c < effectiveCols; c++) {
+                  const cv = r[c];
+                  cleanRow[c] = (cv === null || cv === undefined) ? '' : String(cv).trim();
+                }
+                rawRows.push(cleanRow);
+
+                const vin = String(r[0] || '').trim().toUpperCase();
+                const decDt = parseDecDate(r[11]);
+                if (!vin || !decDt) continue;
+                const decYM = decDt.getFullYear() * 12 + decDt.getMonth();
+                const decDate = `${decDt.getFullYear()}-${String(decDt.getMonth()+1).padStart(2,'0')}-${String(decDt.getDate()).padStart(2,'0')}`;
+
+                let sDoneMask = 0;
+                let sBlnMask = 0;
+                const sYM = [0, 0, 0, 0, 0, 0, 0];
+                const sDlr = ['', '', '', '', '', '', ''];
+                let sCat = '';
+                for (let s = 0; s < 7; s++) {
+                  const mVal = String(r[14 + s * 4] || '').trim();
+                  const dVal = String(r[15 + s * 4] || '').trim();
+                  const dlrName = String(r[16 + s * 4] || '').trim();
+                  const pVal = dlrName.toLowerCase();
+                  const stLow = String(r[17 + s * 4] || '').trim().toLowerCase();
+                  const hasBln = (mVal !== '' && mVal !== '-' && mVal !== '0');
+                  if (hasBln) {
+                    sBlnMask |= (1 << s);
+                    sYM[s] = parseCfamYM(mVal);
+                  }
+                  const hasP = pVal && pVal !== '-' && pVal !== '0' && !pVal.includes('belum') && !pVal.includes('tidak') && pVal !== 'no';
+                  if ((dVal && dVal !== '-' && dVal !== '0') || hasP || sYM[s] > 0) sDoneMask |= (1 << s);
+                  if (hasBln) {
+                    sDlr[s] = dlrName;
+                    if (stLow.includes('same outlet') || pVal.includes('purwokerto')) sCat += 's';
+                    else if (stLow.includes('same dealer') || pVal.includes('nasmoco')) sCat += 'd';
+                    else sCat += 'o';
+                  } else {
+                    sCat += '-';
+                  }
+                }
+
+                const progRaw = String(r[13] || 'T-CARE').trim().toUpperCase();
+                const tcareType = progRaw.includes('TAKEOUT') ? 'TAKEOUT'
+                  : progRaw.includes('RANGGA') ? 'RANGGA'
+                  : progRaw.includes('NON') ? 'NON T-CARE'
+                  : progRaw.includes('LITE+') ? 'T-CARE LITE+'
+                  : progRaw.includes('LITE') ? 'T-CARE LITE'
+                  : 'T-CARE';
+                const rawCt = String(r[5] || '').trim();
+
+                pwt.push({
+                  vin,
+                  customer: String(r[2] || '-').trim().toUpperCase(),
+                  kota: String(r[3] || 'KAB. BANYUMAS').trim(),
+                  kecamatan: String(r[4] || 'PURWOKERTO').trim(),
+                  custType: rawCt || 'Tidak Tercatat',
+                  model: String(r[6] || '-').trim(),
+                  decDate, decYM, tcareType, sDoneMask, sBlnMask, sYM, sDlr, sCat
+                });
               }
 
-              const progRaw = String(r[13] || 'T-CARE').trim().toUpperCase();
-              const tcareType = progRaw.includes('TAKEOUT') ? 'TAKEOUT'
-                : progRaw.includes('RANGGA') ? 'RANGGA'
-                : progRaw.includes('NON') ? 'NON T-CARE'
-                : progRaw.includes('LITE+') ? 'T-CARE LITE+'
-                : progRaw.includes('LITE') ? 'T-CARE LITE'
-                : 'T-CARE';
-
-              pwt.push({
-                vin,
-                customer: String(r[2] || '-').trim().toUpperCase(),
-                kota: String(r[3] || 'KAB. BANYUMAS').trim(),
-                kecamatan: String(r[4] || 'PURWOKERTO').trim(),
-                model: String(r[6] || '-').trim(),
-                decDate, decYM, tcareType, sDoneMask, sYM
-              });
+              if (pwt.length > 0) {
+                const nowTs = Date.now();
+                const nowLbl = fmtCfamStampId(nowTs);
+                cfamPurwokertoCache = pwt;
+                cfamRawExportCache = { headers: cleanHeaders, rows: rawRows, savedAt: nowTs, savedAtLabel: nowLbl };
+                if (typeof _tcareBreakdownCache !== 'undefined') _tcareBreakdownCache.clear();
+                idbSet(CFAM_FULL_IDB_KEY, { savedAt: nowTs, savedAtLabel: nowLbl, headers: cleanHeaders, rawRows, pwt });
+                idbSet('cfam_pwt_v1', pwt);
+                mergeCfamCacheIntoAttacklistAndGeo();
+                applyInstantCfamPmRate();
+                renderAll();
+                return true;
+              }
+            } catch (err) {
+              console.warn('CFAM CSV fallback:', err);
             }
-
-            if (pwt.length > 0) {
-              cfamPurwokertoCache = pwt;
-              try { sessionStorage.setItem('jump_cfam_pwt_cache_v1', JSON.stringify(pwt)); } catch (e) {}
-              idbSet('cfam_pwt_v1', pwt);
-              mergeCfamCacheIntoAttacklistAndGeo();
-              applyInstantCfamPmRate();
-              renderAll();
-              return true;
-            }
-          } catch (err) {
-            console.warn('CFAM CSV fallback:', err);
           }
+          return false;
+        })();
+        if (!forceRefresh) {
+          _cfamLoadPromise = runner.finally(() => { _cfamLoadPromise = null; });
+          return _cfamLoadPromise;
         }
-        return false;
+        return runner;
       }
 
       function applyInstantCfamPmRate() {
@@ -7724,7 +8102,9 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (instant && instant.rates) {
           TCARE_PM_RATES = instant.rates;
           if (badge) {
-            badge.textContent = `Live Matrix CFAM • ${progLabel} (${instant.matched.toLocaleString('id-ID')} unit • Instan)`;
+            const snapTag = cfamRawExportCache.savedAtLabel ? `Snapshot ${cfamRawExportCache.savedAtLabel.split(' ')[0]}` : 'Siap Instan';
+            badge.textContent = `Snapshot CFAM • ${progLabel} (${instant.matched.toLocaleString('id-ID')} unit • ${snapTag})`;
+            badge.title = 'Matrix TCARE CFAM disimpan otomatis 30 hari di browser agar Breakdown & Download langsung instan. Klik Update Bulanan di modal Breakdown saat ada update data bulanan.';
             badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
           }
           if (state.activeTab === 'execution') renderExecution();
@@ -7923,10 +8303,24 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         // 0. Instant Cache Hydration (<50ms) agar Funneling & Execution MRA langsung muncul tanpa menunggu GAS
         let hydratedInstant = false;
         try {
-          const [cachedCfam, cachedLive] = await Promise.all([idbGet('cfam_pwt_v1'), idbGet('live_jobsheet_v1')]);
-          if (Array.isArray(cachedCfam) && cachedCfam.length > 100 && cfamPurwokertoCache.length === 0) {
-            cfamPurwokertoCache = cachedCfam;
+          const [cachedFullCfam, cachedCfam, cachedLive] = await Promise.all([idbGet(CFAM_FULL_IDB_KEY), idbGet('cfam_pwt_v1'), idbGet('live_jobsheet_v1')]);
+          const fullAgeMs = Date.now() - (Number(cachedFullCfam && cachedFullCfam.savedAt) || 0);
+          if (cachedFullCfam && Array.isArray(cachedFullCfam.pwt) && cachedFullCfam.pwt.length > 100 && Array.isArray(cachedFullCfam.rawRows) && cachedFullCfam.rawRows.length > 100 && fullAgeMs < CFAM_SNAPSHOT_TTL_MS) {
+            cfamPurwokertoCache = cachedFullCfam.pwt;
+            cfamRawExportCache = {
+              headers: cachedFullCfam.headers || [],
+              rows: cachedFullCfam.rawRows,
+              savedAt: Number(cachedFullCfam.savedAt) || Date.now(),
+              savedAtLabel: cachedFullCfam.savedAtLabel || fmtCfamStampId(cachedFullCfam.savedAt)
+            };
             applyInstantCfamPmRate();
+          } else {
+            if (Array.isArray(cachedCfam) && cachedCfam.length > 100 && cfamPurwokertoCache.length === 0) {
+              cfamPurwokertoCache = cachedCfam;
+              applyInstantCfamPmRate();
+            }
+            // Siapkan snapshot lengkap (Breakdown + 42 kolom Download Raw) di latar belakang agar saat diklik langsung instan
+            setTimeout(() => { loadCfamCsvUltraFast(false).catch(() => {}); }, 250);
           }
           if (cachedLive && cachedLive.aoMonthlyCpus && typeof cachedLive.aoMonthlyCpus === 'object') {
             state.aoMonthlyCpus = cachedLive.aoMonthlyCpus;
@@ -8229,24 +8623,37 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const btn = document.getElementById('btnDownloadAllTcareRaw');
         const lbl = document.getElementById('lblDownloadTcareRaw');
         if (btn && btn.disabled) return;
-        const gasUrl = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
-        if (!gasUrl || !gasUrl.startsWith('https://')) {
-          showToast('URL Apps Script belum dikonfigurasi.', 'error');
-          return;
-        }
         if (btn) btn.disabled = true;
-        if (lbl) lbl.textContent = 'Mengunduh Sheet Raw...';
-        showToast('Menarik seluruh data T-CARE Nasmoco Purwokerto dari sheet Raw...', 'info');
         try {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 90000);
-          const resp = await fetch(`${gasUrl}?action=downloadTcareRaw&t=${Date.now()}`, { signal: ctrl.signal });
-          clearTimeout(tid);
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const json = await resp.json();
-          if (json && json.status === 'error') throw new Error(json.message || 'Gagal membaca sheet Raw.');
-          if (!json || !Array.isArray(json.headers) || !Array.isArray(json.rows)) {
-            throw new Error('Code.gs versi terbaru belum di-deploy (Deploy → Manage deployments → New version).');
+          let json = null;
+          if (!cfamRawExportCache.rows.length) {
+            if (lbl) lbl.textContent = 'Menyiapkan snapshot...';
+            await loadCfamCsvUltraFast(false);
+          }
+          if (cfamRawExportCache.headers.length > 0 && cfamRawExportCache.rows.length > 0) {
+            if (lbl) lbl.textContent = 'Membuat Excel...';
+            await new Promise(r => setTimeout(r, 16));
+            json = { headers: cfamRawExportCache.headers, rows: cfamRawExportCache.rows, sourceSheet: 'Raw (Snapshot)' };
+          } else {
+            const gasUrl = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
+            if (!gasUrl || !gasUrl.startsWith('https://')) {
+              throw new Error('URL Apps Script belum dikonfigurasi.');
+            }
+            if (lbl) lbl.textContent = 'Mengunduh Sheet Raw...';
+            showToast('Menarik seluruh data T-CARE Nasmoco Purwokerto dari sheet Raw...', 'info');
+            const ctrl = new AbortController();
+            const tid = setTimeout(() => ctrl.abort(), 90000);
+            const resp = await fetch(`${gasUrl}?action=downloadTcareRaw&t=${Date.now()}`, { signal: ctrl.signal });
+            clearTimeout(tid);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            json = await resp.json();
+            if (json && json.status === 'error') throw new Error(json.message || 'Gagal membaca sheet Raw.');
+            if (!json || !Array.isArray(json.headers) || !Array.isArray(json.rows)) {
+              throw new Error('Code.gs versi terbaru belum di-deploy (Deploy → Manage deployments → New version).');
+            }
+            if (json.rows.length > 0) {
+              cfamRawExportCache = { headers: json.headers, rows: json.rows, savedAt: Date.now(), savedAtLabel: fmtCfamStampId(Date.now()) };
+            }
           }
           if (!json.rows.length) {
             showToast(`Tidak ditemukan baris Dealer Penjual: Nasmoco Purwokerto di sheet ${json.sourceSheet || 'Raw'}.`, 'info');
@@ -8526,14 +8933,26 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const progLabel = progParam === 'ALL' ? 'Semua Program (6)' : progParam;
         if (pill) pill.textContent = progLabel;
 
-        if (!forceRefresh && _tcareBreakdownCache.has(progParam)) {
-          _brkActiveData = _tcareBreakdownCache.get(progParam);
+        const showBreakdownReady = dataObj => {
+          if ((dataObj.totalPurwokerto || 0) > 0) _tcareBreakdownCache.set(progParam, dataObj);
+          _brkActiveData = dataObj;
+          if (meta) meta.textContent = `Sheet ${dataObj.sourceSheet || 'Raw'} • Nasmoco Purwokerto (${(dataObj.totalPurwokerto || 0).toLocaleString('id-ID')} unit) • ${dataObj.cutoffLabel || ''} • Snapshot ${dataObj.generatedAt || '-'}`;
           if (loadBox) loadBox.classList.add('hidden');
           if (errBox) errBox.classList.add('hidden');
           if (contentBox) contentBox.classList.remove('hidden');
-          if (meta) meta.textContent = `Sheet ${_brkActiveData.sourceSheet || 'Raw'} • Nasmoco Purwokerto (${(_brkActiveData.totalPurwokerto || 0).toLocaleString('id-ID')} unit) • ${_brkActiveData.cutoffLabel || ''} • Update ${_brkActiveData.generatedAt || '-'}`;
           renderTcareBreakdownView();
+        };
+
+        if (!forceRefresh && _tcareBreakdownCache.has(progParam)) {
+          showBreakdownReady(_tcareBreakdownCache.get(progParam));
           return;
+        }
+        if (!forceRefresh && hasEnrichedCfamBreakdownData()) {
+          const instantBrk = computeInstantTcareBreakdownFromCache(progParam);
+          if (instantBrk) {
+            showBreakdownReady(instantBrk);
+            return;
+          }
         }
 
         if (loadBox) loadBox.classList.remove('hidden');
@@ -8541,6 +8960,16 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         if (contentBox) contentBox.classList.add('hidden');
 
         try {
+          if (forceRefresh) _tcareBreakdownCache.clear();
+          const csvOk = await loadCfamCsvUltraFast(!!forceRefresh);
+          if (csvOk && hasEnrichedCfamBreakdownData()) {
+            const snapBrk = computeInstantTcareBreakdownFromCache(progParam);
+            if (snapBrk) {
+              showBreakdownReady(snapBrk);
+              if (forceRefresh) showToast('Snapshot bulanan Matrix CFAM berhasil diperbarui!', 'success');
+              return;
+            }
+          }
           const gasUrl = ((state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL) || '').trim();
           const ctrl = new AbortController();
           const tid = setTimeout(() => ctrl.abort(), 60000);
@@ -8642,7 +9071,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       document.getElementById('theadAttacklist').addEventListener('click', e => {
-        if (e.target.closest('.exec-reason-col-filter')) { e.stopPropagation(); return; }
+        if (e.target.closest('.exec-reason-col-filter, .exec-stage-col-filter')) { e.stopPropagation(); return; }
         const th = e.target.closest('.sortable-th');
         if (!th) return;
         const key = th.dataset.sortKey;
@@ -9177,10 +9606,10 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         setTxt('kpMtdSub', `Target MTD (HK ${m.elapsedHK}): ${m.mtdTargetCpus.toLocaleString('id-ID')} unit (${safePct(m.actualCpus, Math.max(1, m.mtdTargetCpus))}%)`);
         setTxt('kpRevAtRisk', deficitUnitsBase > 0 ? fmtRpJtClean(revAtRiskJt) : 'Rp 0 (Aman)');
         setTxt('kpRevRiskSub', deficitUnitsBase > 0 ? `Defisit ${deficitUnitsBase.toLocaleString('id-ID')} unit vs target ${m.targetCpus.toLocaleString('id-ID')}` : 'Proyeksi sudah melampaui target CPUS');
-        setTxt('kpReqRate', `${reqDailyRate} unit/HK`);
-        setTxt('kpReqRateSub', `Sisa ${m.remainHK} HK • Ideal awal: ${m.idealPace.toFixed(1)} unit/HK`);
-        setTxt('kpSimProj', `${simEom.toLocaleString('id-ID')} unit`);
-        setTxt('kpSimProjSub', `${simPct}% vs Target (${simPct >= 100 ? 'TARGET TERCAPAI' : 'Kurang ' + (m.targetCpus - simEom) + ' unit'})`);
+        setTxt('kpReqRate', `${Math.round(reqDailyRate).toLocaleString('id-ID')} unit/HK`);
+        setTxt('kpReqRateSub', `Sisa ${m.remainHK} HK • Ideal awal: ${Math.round(m.idealPace).toLocaleString('id-ID')} unit/HK`);
+        setTxt('kpSimProj', `${Math.round(simEom).toLocaleString('id-ID')} unit`);
+        setTxt('kpSimProjSub', `${simPct}% vs Target (${simPct >= 100 ? 'TARGET TERCAPAI' : 'Kurang ' + Math.round(m.targetCpus - simEom).toLocaleString('id-ID') + ' unit'})`);
         setTxt('kpPacingBadge', `HK ${m.elapsedHK} / ${m.totalHK} • Sisa ${m.remainHK} HK`);
 
         setTxt('simGainCpus', `+${totalGainCpus.toLocaleString('id-ID')}`);
@@ -10017,7 +10446,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         // 1. Wire Sort on every column header (skip "Aksi")
         ths.forEach((th, colIdx) => {
           const txt = (th.innerText || '').trim().toLowerCase();
-          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || th.querySelector('select.exec-reason-col-filter')) return;
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || th.querySelector('select.exec-reason-col-filter, select.exec-stage-col-filter')) return;
           if (!th.dataset.univSortBound) {
             th.dataset.univSortBound = '1';
             th.classList.add('univ-sortable');
@@ -10040,7 +10469,7 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
         ths.forEach((th, colIdx) => {
           const fth = document.createElement('th');
           const txt = (th.innerText || '').replace(/[⇅▲▼]/g, '').trim().toLowerCase();
-          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || txt === '' || th.querySelector('select.exec-reason-col-filter')) {
+          if (txt === 'aksi' || txt === 'aksi tms' || txt === 'aksi wa' || txt === '' || th.querySelector('select.exec-reason-col-filter, select.exec-stage-col-filter')) {
             fth.innerHTML = '';
           } else {
             const inp = document.createElement('input');
