@@ -863,7 +863,7 @@
 
         <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm print-break">
           <h3 class="text-sm font-bold text-slate-900 mb-1">Detail Reason Not CAI</h3>
-          <p class="text-xs text-slate-500 mb-3">Peringkat alasan terbanyak dari eksekusi MRA</p>
+          <p id="detailReasonSubtitle" class="text-xs text-slate-500 mb-3">Gabungan seluruh 6 tipe attacklist belum CAI</p>
           <div id="detailReasonList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
         </div>
       </div>
@@ -1865,6 +1865,8 @@
               <option value="Nomor Tidak Aktif">Nomor Tidak Aktif</option>
               <option value="KM Belum Memenuhi Service">KM Belum Memenuhi Service</option>
               <option value="Sudah Servis Sebelum Reminder">Sudah Servis Sebelum Reminder</option>
+              <option value="Sudah Servis Sebelum Di Call Tapi Sudah di WA">Sudah Servis Sebelum Di Call Tapi Sudah di WA</option>
+              <option value="Sudah Servis Sebelum Call Tapi Sudah di SMS / DM">Sudah Servis Sebelum Call Tapi Sudah di SMS / DM</option>
               <option value="Sudah Servis di Dealer Lain">Sudah Servis di Dealer Lain</option>
               <option value="WA Tidak Respon">WA Tidak Respon</option>
               <option value="Tidak Bertemu Yang Bersangkutan">Tidak Bertemu Yang Bersangkutan</option>
@@ -2943,6 +2945,78 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return s !== '' && s !== '-' && s !== '\u2014' && s !== '\u2013' && s !== '0' && s.toLowerCase() !== 'null' && s.toLowerCase() !== 'undefined';
       }
 
+      const REASON_OPTIONS = [
+        '', 'Booking On Call', 'Tidak Diangkat', 'Waktu Belum Pasti', 'Operasional Luar Kota',
+        'Nomor Tidak Aktif', 'KM Belum Memenuhi Service', 'Sudah Servis Sebelum Reminder',
+        'Sudah Servis Sebelum Di Call Tapi Sudah di WA',
+        'Sudah Servis Sebelum Call Tapi Sudah di SMS / DM',
+        'Sudah Servis di Dealer Lain', 'WA Tidak Respon', 'Tidak Bertemu Yang Bersangkutan',
+        'Pindah Domisili', 'Unit Dijual'
+      ];
+
+      const REASON_ALIAS_MAP = {
+        'booking on call': 'Booking On Call',
+        'tidak diangkat': 'Tidak Diangkat',
+        'tidak di angkat': 'Tidak Diangkat',
+        'waktu belum pasti': 'Waktu Belum Pasti',
+        'operasional luar kota': 'Operasional Luar Kota',
+        'nomor tidak aktif': 'Nomor Tidak Aktif',
+        'no tidak aktif': 'Nomor Tidak Aktif',
+        'km belum memenuhi service': 'KM Belum Memenuhi Service',
+        'km belum memenuhi untuk service': 'KM Belum Memenuhi Service',
+        'km belum memenuhi servis': 'KM Belum Memenuhi Service',
+        'km belum memenuhi untuk servis': 'KM Belum Memenuhi Service',
+        'sudah servis sebelum reminder': 'Sudah Servis Sebelum Reminder',
+        'sudah service sebelum reminder': 'Sudah Servis Sebelum Reminder',
+        'sudah servis sebelum di call tapi sudah di wa': 'Sudah Servis Sebelum Di Call Tapi Sudah di WA',
+        'sudah service sebelum di call tapi sudah di wa': 'Sudah Servis Sebelum Di Call Tapi Sudah di WA',
+        'sudah servis sebelum call tapi sudah di wa': 'Sudah Servis Sebelum Di Call Tapi Sudah di WA',
+        'sudah service sebelum call tapi sudah di wa': 'Sudah Servis Sebelum Di Call Tapi Sudah di WA',
+        'sudah servis sebelum call tapi sudah di sms / dm': 'Sudah Servis Sebelum Call Tapi Sudah di SMS / DM',
+        'sudah service sebelum call tapi sudah di sms / dm': 'Sudah Servis Sebelum Call Tapi Sudah di SMS / DM',
+        'sudah servis sebelum di call tapi sudah di sms / dm': 'Sudah Servis Sebelum Call Tapi Sudah di SMS / DM',
+        'sudah service sebelum di call tapi sudah di sms / dm': 'Sudah Servis Sebelum Call Tapi Sudah di SMS / DM',
+        'sudah servis di dealer lain': 'Sudah Servis di Dealer Lain',
+        'sudah service di dealer lain': 'Sudah Servis di Dealer Lain',
+        'wa tidak respon': 'WA Tidak Respon',
+        'tidak bertemu yang bersangkutan': 'Tidak Bertemu Yang Bersangkutan',
+        'pindah domisili': 'Pindah Domisili',
+        'unit dijual': 'Unit Dijual'
+      };
+
+      function normalizeReasonLabel(raw) {
+        if (!hasCellVal(raw)) return '';
+        const cleaned = String(raw).replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!cleaned || cleaned === '-') return '';
+        const key = cleaned.toLowerCase();
+        return REASON_ALIAS_MAP[key] || cleaned;
+      }
+
+      function buildRowReasonSelectOptions(rawReason) {
+        const norm = normalizeReasonLabel(rawReason);
+        const normLow = norm.toLowerCase();
+        const hasExact = norm !== '' && REASON_OPTIONS.some(opt => opt && opt.toLowerCase() === normLow);
+        const opts = [];
+        opts.push(`<option value="" ${!norm ? 'selected' : ''}>-</option>`);
+        if (norm && !hasExact) {
+          opts.push(`<option value="${escHtml(norm)}" selected>${escHtml(norm)}</option>`);
+        }
+        REASON_OPTIONS.forEach(opt => {
+          if (!opt) return;
+          const sel = norm !== '' && opt.toLowerCase() === normLow;
+          opts.push(`<option value="${escHtml(opt)}" ${sel ? 'selected' : ''}>${escHtml(opt)}</option>`);
+        });
+        return opts.join('');
+      }
+
+      function isUnitNotCai(u) {
+        if (!u) return false;
+        const idStr = String(u.id || '');
+        const isSheetRow = idStr.startsWith('hist_') || idStr.startsWith('live_');
+        if (isSheetRow) return !hasCellVal(u.noWo);
+        return u.status !== 'CAI (No WO)' && !hasCellVal(u.noWo);
+      }
+
       // Terapkan ulang seluruh progress tersimpan (Cloud + Lokal) agar tidak pernah hilang saat refresh/sync
       function applySavedProgressOverlays(cloudMap) {
         const localMap = loadProgressStore();
@@ -3525,11 +3599,13 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         const tgtShow = Math.round(tgtBoc * 0.95);
         const tgtCai = totalCaiProjection;
 
-        // Reason Not CAI Verbatim Aggregation
+        // Reason Not CAI Verbatim Aggregation (disamakan dengan filter Execution: isUnitNotCai + normalizeReasonLabel)
         const reasonCounts = {};
         items.forEach(u => {
-          if (u.status !== 'CAI (No WO)' && u.reason) {
-            reasonCounts[u.reason] = (reasonCounts[u.reason] || 0) + 1;
+          if (!isUnitNotCai(u)) return;
+          const r = normalizeReasonLabel(u.reason);
+          if (r) {
+            reasonCounts[r] = (reasonCounts[r] || 0) + 1;
           }
         });
         const reasonList = Object.entries(reasonCounts)
@@ -4099,6 +4175,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         });
 
         // Detail Reason Not CAI Bar List
+        const totalReasonUnits = m.reasonList.reduce((acc, r) => acc + r.count, 0);
+        const subReasonEl = document.getElementById('detailReasonSubtitle');
+        if (subReasonEl) {
+          subReasonEl.textContent = `Gabungan 6 tipe attacklist belum CAI • ${totalReasonUnits.toLocaleString('id-ID')} unit ber-reason (filter Execution dihitung per sub-tab aktif)`;
+        }
         const maxReason = m.reasonList.length ? m.reasonList[0].count : 1;
         document.getElementById('detailReasonList').innerHTML = m.reasonList.length
           ? m.reasonList.map(r => {
@@ -4251,19 +4332,6 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       }
 
       // Helper: Job Sheet Purwokerto Column Definitions & Date Stamp Display
-      const REASON_OPTIONS = [
-        '', 'Booking On Call', 'Tidak Diangkat', 'Waktu Belum Pasti', 'Operasional Luar Kota',
-        'Nomor Tidak Aktif', 'KM Belum Memenuhi Service', 'Sudah Servis Sebelum Reminder',
-        'Sudah Servis di Dealer Lain', 'WA Tidak Respon', 'Tidak Bertemu Yang Bersangkutan',
-        'Pindah Domisili', 'Unit Dijual'
-      ];
-
-      function isUnitNotCai(u) {
-        if (!u) return false;
-        const noWo = String(u.noWo || '').trim();
-        return u.status !== 'CAI (No WO)' && (!noWo || noWo === '-');
-      }
-
       function buildExecReasonFilterOptions(baseItems, activeVal, isCompact) {
         const counts = new Map();
         const labelMap = new Map();
@@ -4279,8 +4347,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         (baseItems || []).forEach(u => {
           if (!isUnitNotCai(u)) return;
           notCaiTotal++;
-          const r = String(u.reason || '').trim();
-          if (!r || r === '-') {
+          const r = normalizeReasonLabel(u.reason);
+          if (!r) {
             emptyReasonTotal++;
           } else {
             hasReasonTotal++;
@@ -4512,8 +4580,8 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
           ${getLockedDmsCell(lockedShowVal, 'bg-orange-50 text-orange-800 border-orange-300', 'Terkunci: 100% Auto-Lookup dari Unit Masuk / Booking DMS')}
           ${getLockedDmsCell(lockedCaiVal, 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold', 'Terkunci: 100% Auto-Lookup No WO dari Unit Masuk DMS')}
           <td class="py-2 px-2 whitespace-nowrap">
-            <select data-reason-id="${escHtml(item.id)}" aria-label="Reason Not CAI ${escHtml(item.customer)}" class="inline-reason-select text-[10px] rounded border border-slate-200 px-1.5 py-1 bg-white text-slate-700 max-w-[140px] focus:outline-none focus:ring-1 focus:ring-red-500">
-              ${REASON_OPTIONS.map(opt => `<option value="${escHtml(opt)}" ${item.reason === opt ? 'selected' : ''}>${opt ? escHtml(opt) : '-'}</option>`).join('')}
+            <select data-reason-id="${escHtml(item.id)}" aria-label="Reason Not CAI ${escHtml(item.customer)}" title="${escHtml(normalizeReasonLabel(item.reason) || '-')}" class="inline-reason-select text-[10px] rounded border border-slate-200 px-1.5 py-1 bg-white ${normalizeReasonLabel(item.reason) ? 'text-slate-800 font-medium' : 'text-slate-400'} max-w-[155px] focus:outline-none focus:ring-1 focus:ring-red-500">
+              ${buildRowReasonSelectOptions(item.reason)}
             </select>
           </td>
           <td class="py-2 px-2 max-w-[150px] truncate text-slate-500" title="${escHtml(item.notes || '')}">${escHtml(item.notes || '-')}</td>
@@ -5015,11 +5083,11 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
 
         const filtered = activeReason === 'ALL' ? baseFiltered.slice() : baseFiltered.filter(item => {
           if (!isUnitNotCai(item)) return false;
-          const r = String(item.reason || '').trim();
+          const r = normalizeReasonLabel(item.reason);
           if (activeReason === '__NOT_CAI__') return true;
-          if (activeReason === '__HAS_REASON__') return r !== '' && r !== '-';
-          if (activeReason === '__EMPTY__') return r === '' || r === '-';
-          return r.toLowerCase() === activeReason.toLowerCase();
+          if (activeReason === '__HAS_REASON__') return r !== '';
+          if (activeReason === '__EMPTY__') return r === '';
+          return r.toLowerCase() === normalizeReasonLabel(activeReason).toLowerCase();
         });
 
         if (state.execSortKey) {
@@ -5221,7 +5289,20 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         statusSel.disabled = !!isDmsLocked;
         statusSel.value = isDmsLocked ? 'Contacted' : (unit ? unit.status : 'Belum Dihubungi');
         document.getElementById('unitNoWo').value = unit ? (unit.noWo || '') : '';
-        document.getElementById('unitReason').value = unit ? (unit.reason || '') : '';
+        {
+          const rSel = document.getElementById('unitReason');
+          const normR = unit ? normalizeReasonLabel(unit.reason) : '';
+          rSel.querySelectorAll('option[data-dynamic-reason="1"]').forEach(o => o.remove());
+          if (normR && !Array.from(rSel.options).some(o => o.value.toLowerCase() === normR.toLowerCase())) {
+            const dynOpt = document.createElement('option');
+            dynOpt.value = normR;
+            dynOpt.textContent = normR;
+            dynOpt.dataset.dynamicReason = '1';
+            rSel.insertBefore(dynOpt, rSel.options[1] || null);
+          }
+          const matchedOpt = normR ? Array.from(rSel.options).find(o => o.value.toLowerCase() === normR.toLowerCase()) : null;
+          rSel.value = matchedOpt ? matchedOpt.value : '';
+        }
         document.getElementById('unitNotes').value = unit ? (unit.notes || '') : '';
         document.getElementById('modalUnit').classList.remove('hidden');
       }
