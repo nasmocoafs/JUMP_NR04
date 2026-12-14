@@ -2861,6 +2861,20 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       }
 
+      function parseCloudSettingDateIso(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+        if (m) return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+        m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/);
+        if (m) return `${m[3]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
+        const dt = new Date(s);
+        if (!Number.isNaN(dt.getTime())) {
+          return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+        return '';
+      }
+
       // Hitung Hari Kerja (Senin-Sabtu minus Minggu & Libur Nasional) sesuai tanggal saat ini
       function computeWorkingDaysForPeriod(periodStr) {
         const m = String(periodStr || '').match(/^(\d{4})-(\d{2})$/);
@@ -3412,12 +3426,23 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
         const activePlanObj = state.planningByPeriod[state.period];
         if (activePlanObj) {
+          const curYm = getCurrentYearMonth();
           const hkAuto = computeWorkingDaysForPeriod(state.period);
-          if (activePlanObj.elapsedHKAutoDate !== hkAuto.todayIso) {
-            activePlanObj.elapsedHK = hkAuto.elapsedHK;
-            if (!activePlanObj.manualTotalHK) activePlanObj.totalHK = hkAuto.totalHK;
-            activePlanObj.elapsedHKAutoDate = hkAuto.todayIso;
+          if (!activePlanObj.manualTotalHK) activePlanObj.totalHK = hkAuto.totalHK;
+          const totalClamped = Math.max(1, Number(activePlanObj.totalHK) || hkAuto.totalHK);
+          if (state.period < curYm) {
+            activePlanObj.elapsedHK = totalClamped;
+            activePlanObj.manualElapsedHKDate = '';
+          } else if (state.period > curYm) {
+            activePlanObj.elapsedHK = 1;
+            activePlanObj.manualElapsedHKDate = '';
+          } else if (activePlanObj.manualElapsedHKDate !== hkAuto.todayIso) {
+            activePlanObj.elapsedHK = Math.min(totalClamped, hkAuto.elapsedHK);
+            activePlanObj.manualElapsedHKDate = '';
+          } else {
+            activePlanObj.elapsedHK = Math.min(totalClamped, Math.max(1, Number(activePlanObj.elapsedHK) || hkAuto.elapsedHK));
           }
+          activePlanObj.elapsedHKAutoDate = hkAuto.todayIso;
         }
         return activePlanObj;
       }
@@ -5631,8 +5656,12 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         plan.targetPsdnM = Math.max(0, Number(document.getElementById('planTargetPsdn').value) || 0);
         plan.totalHK = Math.max(1, Number(document.getElementById('planTotalHK').value) || 25);
         plan.manualTotalHK = true;
-        plan.elapsedHK = Math.min(plan.totalHK, Math.max(1, Number(document.getElementById('planElapsedHK').value) || 1));
-        plan.elapsedHKAutoDate = getTodayIsoLocal();
+        const _hkAutoSave = computeWorkingDaysForPeriod(state.period);
+        const _autoElapsedSave = Math.min(plan.totalHK, _hkAutoSave.elapsedHK);
+        const _inputElapsedSave = Math.min(plan.totalHK, Math.max(1, Number(document.getElementById('planElapsedHK').value) || 1));
+        plan.elapsedHK = _inputElapsedSave;
+        plan.elapsedHKAutoDate = _hkAutoSave.todayIso;
+        plan.manualElapsedHKDate = (state.period === getCurrentYearMonth() && _inputElapsedSave !== _autoElapsedSave) ? _hkAutoSave.todayIso : '';
         plan.nonBookingRatio = Math.min(90, Math.max(0, Number(document.getElementById('planNonBookingRatio').value) || 0));
         plan.bookingInitActual = Math.max(0, Number(document.getElementById('planBookingInitActual').value) || 0);
         plan.walkInActual = Math.max(0, Number(document.getElementById('planWalkInActual').value) || 0);
@@ -8396,7 +8425,27 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
                 if (ps.targetTgpM > 0) pl.targetTgpM = Number(ps.targetTgpM);
                 if (ps.targetPsdnM > 0) pl.targetPsdnM = Number(ps.targetPsdnM);
                 if (ps.totalHK > 0) { pl.totalHK = Number(ps.totalHK); pl.manualTotalHK = true; }
-                if (ps.elapsedHK > 0) pl.elapsedHK = Number(ps.elapsedHK);
+                const _curYmCloud = getCurrentYearMonth();
+                const _hkAutoCloud = computeWorkingDaysForPeriod(pKey);
+                const _autoElapsedCloud = Math.min(pl.totalHK, _hkAutoCloud.elapsedHK);
+                if (pKey < _curYmCloud) {
+                  pl.elapsedHK = pl.totalHK;
+                  pl.manualElapsedHKDate = '';
+                } else if (pKey > _curYmCloud) {
+                  pl.elapsedHK = 1;
+                  pl.manualElapsedHKDate = '';
+                } else {
+                  const _psDateIso = parseCloudSettingDateIso(ps.updatedAt);
+                  const _cloudElapsed = Math.min(pl.totalHK, Math.max(1, Math.round(Number(ps.elapsedHK) || 0)));
+                  if (Number(ps.elapsedHK) > 0 && _psDateIso === _hkAutoCloud.todayIso && _cloudElapsed !== _autoElapsedCloud) {
+                    pl.elapsedHK = _cloudElapsed;
+                    pl.manualElapsedHKDate = _hkAutoCloud.todayIso;
+                  } else {
+                    pl.elapsedHK = _autoElapsedCloud;
+                    pl.manualElapsedHKDate = '';
+                  }
+                }
+                pl.elapsedHKAutoDate = _hkAutoCloud.todayIso;
                 if (ps.ratios && typeof ps.ratios === 'object') {
                   pl.ratios = { ...pl.ratios, ...ps.ratios };
                 }
@@ -10642,6 +10691,22 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       async function prefetchFilledHistoryMonths() {
         return; // Sengaja dinonaktifkan agar startup super ringan (tidak menarik 30.000 baris histori di latar belakang)
       }
+
+      // Otomatis perbarui hitungan HK jika tab dibiarkan terbuka melewati tengah malam
+      let _lastActiveDateIso = getTodayIsoLocal();
+      function checkWorkdayRollover() {
+        const nowIso = getTodayIsoLocal();
+        if (nowIso !== _lastActiveDateIso) {
+          _lastActiveDateIso = nowIso;
+          getActivePlan();
+          saveState();
+          renderAll();
+        }
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkWorkdayRollover();
+      });
+      setInterval(checkWorkdayRollover, 15 * 60 * 1000);
 
       // Startup berurutan (zero contention): loadLive dulu agar layar akun baru/Incognito cepat tampil, baru tarik DMS & data sekunder di latar belakang
       (async () => {
