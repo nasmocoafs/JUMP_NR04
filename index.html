@@ -7379,22 +7379,22 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
         }
         state.jumpMirrorUrl = val;
         saveState();
-        document.getElementById('btnArchiveMonth').addEventListener('click', () => {
+        updateMirrorBadge();
+        showToast(val ? 'Auto-Mirror Live ke Job Sheet Purwokerto aktif!' : 'Auto-Mirror dinonaktifkan (mode lokal).', val ? 'success' : 'info');
+      });
+
+      document.getElementById('btnArchiveMonth').addEventListener('click', () => {
         const lbl = PERIOD_LABELS[state.period] || state.period;
-        const url = (state.jumpMirrorUrl || '').trim();
+        const url = (state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL || '').trim();
         if (!url || !url.startsWith('https://')) {
           showToast('Isi & simpan URL Web App GAS Retention 360 terlebih dahulu untuk menjalankan arsip ke History Sheet.', 'info');
           return;
         }
         openConfirm('Tutup Bulan & Arsipkan?', `Seluruh baris attacklist periode ${lbl} akan diarsipkan ke Spreadsheet History Retention 360 Purwokerto (5 tab HIST_* + SUMMARY_BULANAN).`, () => {
           const parts = lbl.split(' ');
-          mirrorToJumpSheet('archiveMonth', { bulan: parts[0], tahun: Number(parts[1]) || 2026 });
+          mirrorToJumpSheet('archiveMonth', { bulan: parts[0], tahun: Number(parts[1]) || Number(String(state.period || '2026').slice(0, 4)) || 2026 });
           showToast(`Perintah Tutup Bulan (${lbl}) dikirim ke History Retention 360 Purwokerto!`);
         });
-      });
-
-      updateMirrorBadge();
-        showToast(val ? 'Auto-Mirror Live ke Job Sheet Purwokerto aktif!' : 'Auto-Mirror dinonaktifkan (mode lokal).', val ? 'success' : 'info');
       });
 
 
@@ -8407,7 +8407,7 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
               }
             });
             const hasCurrent = json.periodCounts && json.periodCounts[state.period] > 0;
-            const isViewingHistory = Boolean(state.period && state.period < '2026-12');
+            const isViewingHistory = Boolean(state.period && state.period < getCurrentYearMonth());
             if (!hasCurrent && !isViewingHistory && json.latestPeriod) state.period = json.latestPeriod;
             if (cfamPurwokertoCache.length > 0) mergeCfamCacheIntoAttacklistAndGeo();
             // Reset bulan histori ke baseline resmi dulu sebelum menimpa dengan DB_SETTINGS_WEB Cloud agar 100% seragam di semua perangkat/Incognito
@@ -10610,15 +10610,16 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       async function loadHistoryPeriodOnDemand(targetPeriod, silent, forceRefresh) {
         if (!targetPeriod) return;
         if (targetPeriod < getCurrentYearMonth()) {
-          // Pastikan tidak ada baris non-histori (seperti cfam_) nyasar di bulan histori
-          state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod || String(u.id || '').startsWith('hist_'));
+          // Hanya buang baris sintetis cfam_ agar tidak nyasar di bulan histori; pertahankan baris live_ dari Job Sheet jika arsip History belum dibuat!
+          state.attacklist = state.attacklist.filter(u => u.period !== targetPeriod || !String(u.id || '').startsWith('cfam_'));
         }
         const alreadyCount = state.attacklist.filter(u => u.period === targetPeriod && String(u.id || '').startsWith('hist_')).length;
+        const liveFallbackCount = state.attacklist.filter(u => u.period === targetPeriod && String(u.id || '').startsWith('live_')).length;
         if (silent && !forceRefresh && alreadyCount >= 20) { loadedHistoryPeriods.add(targetPeriod); return; }
         if (silent && !forceRefresh && emptyHistoryPeriods.has(targetPeriod)) return;
 
         // 1. Hydrate instan dari sessionStorage / IndexedDB terlebih dahulu agar layar langsung tampil
-        let hadInstantCache = alreadyCount >= 20;
+        let hadInstantCache = alreadyCount >= 20 || liveFallbackCount > 0;
         if (!hadInstantCache) {
           try {
             const cached = sessionStorage.getItem('jump_hist_p2_' + targetPeriod);
@@ -10670,7 +10671,13 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
               if (!silent) showToast(`Code.gs versi terbaru belum di-deploy! Di Apps Script klik Deploy → Manage deployments → New Version.`, 'error');
             } else {
               emptyHistoryPeriods.add(targetPeriod);
-              if (!silent) showToast(`Belum ada baris detail di History Retention 360 untuk periode ${targetPeriod}.`, 'info');
+              const keptLive = state.attacklist.filter(u => u.period === targetPeriod && String(u.id || '').startsWith('live_')).length;
+              if (keptLive > 0) {
+                if (state.period === targetPeriod) renderAll();
+                if (!silent) showToast(`Arsip ${_histLbl} belum di-backup ke History Sheet — menampilkan ${keptLive.toLocaleString('id-ID')} unit langsung dari Job Sheet.`, 'info');
+              } else if (!silent) {
+                showToast(`Belum ada baris detail di History Retention 360 untuk periode ${targetPeriod}.`, 'info');
+              }
             }
           } catch (err) {
             console.warn('Load history period error:', err);
@@ -10693,11 +10700,26 @@ Pengingat prioritas dari *Nasmoco Purwokerto* untuk perawatan berkala *${unit.mo
       }
 
       // Otomatis perbarui hitungan HK jika tab dibiarkan terbuka melewati tengah malam
+      function syncGlobalPeriodOptionLabels() {
+        const sel = document.getElementById('globalPeriod');
+        if (!sel) return;
+        const curYm = getCurrentYearMonth();
+        Array.from(sel.options).forEach(opt => {
+          const val = opt.value;
+          const baseLbl = PERIOD_LABELS[val] || val;
+          if (val === curYm) opt.textContent = `${baseLbl} (Aktif)`;
+          else if (val < curYm) opt.textContent = `${baseLbl} (Histori)`;
+          else opt.textContent = baseLbl;
+        });
+      }
+      syncGlobalPeriodOptionLabels();
+
       let _lastActiveDateIso = getTodayIsoLocal();
       function checkWorkdayRollover() {
         const nowIso = getTodayIsoLocal();
         if (nowIso !== _lastActiveDateIso) {
           _lastActiveDateIso = nowIso;
+          syncGlobalPeriodOptionLabels();
           getActivePlan();
           saveState();
           renderAll();
