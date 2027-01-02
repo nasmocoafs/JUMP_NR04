@@ -7208,54 +7208,46 @@ function syncTCareSameOutletFromCFAM(targetBranch) {
       ];
 
       async function runTcareCfamSync() {
-        await fetchLiveTCarePmRate();
-        const cfamUrl = (document.getElementById('tcareCfamUrl') ? document.getElementById('tcareCfamUrl').value : '').trim() || `${state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL}?action=syncTCare`;
-        let records = TCARE_CFAM_SAMPLE_SYNC;
-        if (cfamUrl && cfamUrl.startsWith('https://')) {
-          try {
-            const resp = await fetch(cfamUrl);
-            if (resp.ok) {
-              const json = await resp.json();
-              const arr = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
-              if (arr.length) records = arr;
-            }
-          } catch (err) {
-            showToast('URL CFAM tidak dapat diakses langsung; menggunakan data sinkronisasi Purwokerto.', 'info');
+        const targetPeriod = state.period || getCurrentYearMonth();
+        const periodLbl = PERIOD_LABELS[targetPeriod] || targetPeriod;
+        const btn = document.getElementById('btnSyncTcareCfam');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Menarik T-CARE ke Job Sheet...</span>';
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+        try {
+          await fetchLiveTCarePmRate();
+          const baseGas = (state.jumpMirrorUrl || DEFAULT_JUMP_GAS_URL || '').trim();
+          const customUrl = (document.getElementById('tcareCfamUrl') ? document.getElementById('tcareCfamUrl').value : '').trim();
+          const syncUrl = customUrl && customUrl.startsWith('https://')
+            ? customUrl
+            : `${baseGas}?action=syncTCare&period=${encodeURIComponent(targetPeriod)}`;
+          showToast(`Menarik potensi aktif T-CARE (${periodLbl}) dari Matrix CFAM ke Job Sheet...`, 'info');
+          const resp = await fetch(syncUrl);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          if (!json || json.status !== 'ok') {
+            throw new Error((json && json.message) || 'Gagal sinkronisasi T-CARE CFAM');
+          }
+          const added = Number(json.added) || 0;
+          await loadLiveJobSheetData(true);
+          if (added > 0) {
+            showToast(`+${added.toLocaleString('id-ID')} unit T-CARE SO (${periodLbl}) berhasil ditambahkan permanen ke Job Sheet!`, 'success');
+          } else {
+            showToast(`Attacklist T-CARE SO (${periodLbl}) di Job Sheet sudah mutakhir (tidak ada VIN baru).`, 'info');
+          }
+        } catch (err) {
+          console.warn('Sync T-CARE CFAM error:', err);
+          showToast('Gagal sinkron T-CARE ke Job Sheet: ' + (err && err.message ? err.message : 'pastikan Code.gs terbaru sudah di-deploy.'), 'error');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml || '<i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span>Sync T-CARE CFAM (Purwokerto)</span>';
+            if (typeof lucide !== 'undefined') lucide.createIcons();
           }
         }
-        const existingVins = new Set(state.attacklist.filter(u => u.period === state.period && u.attackType === 'T-CARE Same Outlet').map(u => u.vin));
-        let added = 0;
-        records.forEach((rec, idx) => {
-          const vin = String(rec.vin || '').toUpperCase();
-          if (!vin || existingVins.has(vin)) return;
-          state.attacklist.unshift({
-            id: `cfam_${Date.now()}_${idx}`,
-            period: state.period,
-            customer: String(rec.customer || 'CUSTOMER T-CARE').toUpperCase(),
-            phone: String(rec.phone || ''),
-            vin,
-            model: String(rec.model || 'TOYOTA').toUpperCase(),
-            attackType: 'T-CARE Same Outlet',
-            source: 'Evaluasi T-CARE CFAM',
-            segment: rec.segment || 'ECO',
-            decDate: rec.decDate || '15/01/2024',
-            klasifikasi: rec.klasifikasi || 'Tepat Waktu',
-            serviceType: rec.tcareStage || '6TH',
-            tcareStage: rec.tcareStage || '6TH',
-            tcareDueStatus: rec.tcareDueStatus || 'Near Expired',
-            tcarePrio: rec.tcarePrio || 'Prio. 1A',
-            mra: state.mraList[idx % state.mraList.length].name,
-            status: 'Belum Dihubungi',
-            noWo: '',
-            reason: '',
-            notes: rec.notes || 'Sync Evaluasi T-CARE CFAM'
-          });
-          existingVins.add(vin);
-          added++;
-        });
-        saveState();
-        renderAll();
-        showToast(added > 0 ? `+${added} unit T-CARE SO (Near Expired & Prio 1A–1B) disinkronkan dari Evaluasi T-CARE CFAM!` : 'Data T-CARE CFAM sudah mutakhir (tidak ada duplikat baru).');
       }
 
       document.getElementById('btnSyncTcareCfam').addEventListener('click', runTcareCfamSync);
